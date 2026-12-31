@@ -85,8 +85,8 @@ apps/extension/
 
 ### Task 0: Environment prerequisite (user action)
 
-- [ ] **Step 1:** User installs Node.js LTS (≥ 20) and runs `corepack enable`.
-- [ ] **Step 2: Verify** — `node --version` prints `v20` or higher; `pnpm --version` prints a version.
+- [x] **Step 1:** User installs Node.js LTS (≥ 20) and runs `corepack enable`.
+- [x] **Step 2: Verify** — `node --version` prints `v20` or higher; `pnpm --version` prints a version.
 
 ---
 
