@@ -15,6 +15,7 @@ export default tseslint.config(
         { property: "insertAdjacentHTML", message: "Use DOM APIs or JSX rendering." },
       ],
       "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
 );
