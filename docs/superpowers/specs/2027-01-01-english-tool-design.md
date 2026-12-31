@@ -1,139 +1,139 @@
-# English Tool — Thiết kế (bản 1 & định hướng bản 2)
+# English Tool — Design (v1 & v2 direction)
 
-Ngày: 2027-01-01 · Repo: https://github.com/nlqtrang/english-tool
+Date: 2027-01-01 · Repo: https://github.com/nlqtrang/english-tool
 
-## 1. Mục đích
+## 1. Purpose
 
-Một extension trình duyệt + một trang web ôn tập giúp học **từ vựng tiếng Anh từ chính những gì người dùng đọc, nghe, viết hằng ngày** trên web và PDF. Thay vì học danh sách có sẵn, người dùng bôi đen từ/cụm/câu gặp trong ngữ cảnh thật → xem nghĩa Việt, định nghĩa Anh, từ đồng nghĩa có **phân mức độ** (dùng được trong văn nói hay chỉ dùng trong writing/học thuật) → lưu thành flashcard → ôn bằng lặp lại ngắt quãng, kể cả trên điện thoại.
+A browser extension plus a review web app for learning **English vocabulary from what the user actually reads, listens to and writes every day** on the web and in PDFs. Instead of studying ready-made lists, the user selects a word/phrase/sentence met in real context → sees the Vietnamese meaning, the English definition, and synonyms **labelled by register** (usable in speech vs. only in writing/academic texts) → saves it as a flashcard → reviews with spaced repetition, including on a phone.
 
-Người dùng chính: chủ repo. Chia sẻ cho **vài người quen**, hoàn toàn **miễn phí** cho cả người làm và người dùng.
+Primary user: the repo owner. Shared with **a few acquaintances**, fully **free** for both the maker and the users.
 
-## 2. Mục tiêu / Không phải mục tiêu / Phản mục tiêu
+## 2. Goals / Non-goals / Anti-goals
 
-**Mục tiêu (bản 1)**
-- Bôi đen từ, cụm, câu trên trang web **và PDF** → tra & lưu, có **phím tắt**.
-- Mỗi mục có: nghĩa tiếng Việt, định nghĩa tiếng Anh, phiên âm + phát âm, từ loại, câu gốc + nguồn, nghĩa trong ngữ cảnh, đồng nghĩa nhóm theo nghĩa (mỗi đồng nghĩa có nghĩa Việt + định nghĩa Anh + nhãn mức độ), ví dụ thêm.
-- Trang web ôn (chạy trên cả máy tính và điện thoại), đồng bộ qua **Google Drive của chính từng người dùng**.
-- Mọi thao tác với thẻ đều có phím tắt.
+**Goals (v1)**
+- Select a word, phrase or sentence on a web page **or in a PDF** → look up & save, with **keyboard shortcuts**.
+- Each entry has: Vietnamese meaning, English definition, IPA + pronunciation audio, part of speech, source sentence + source, in-context meaning, synonyms grouped by sense (each synonym has Vietnamese meaning + English definition + register label), extra examples.
+- Review web app (desktop and phone), synced through **each user's own Google Drive**.
+- Every card action has a keyboard shortcut.
 
-**Không phải mục tiêu bản 1** (để bản 2): phụ đề YouTube (Listening), gạch chân từ đã học khi viết (Writing), đưa lên store.
+**Non-goals for v1** (v2): YouTube subtitles (Listening), underlining learned words while writing (Writing), store publishing.
 
-**Phản mục tiêu** (làm thì coi như thất bại dù chạy được)
-- Người dùng phải trả tiền, hoặc chủ tool phải trả tiền. (Một Cloudflare Worker gói free để giữ đăng nhập cho web là **được chấp nhận** — xem 5.6.)
-- Dữ liệu người khác nằm trên Drive hay server của chủ tool.
-- Lưu từ bị chậm/nhiều bước (phím tắt lưu không được hỏi thêm gì).
-- Người dùng phải cài đặt phức tạp (ngoài đăng nhập Google và — tùy chọn — dán key Gemini).
-- Mất dữ liệu.
+**Anti-goals** (counts as failure even if it works)
+- Users have to pay, or the owner has to pay. (A free-tier Cloudflare Worker to keep the web app signed in is **accepted** — see 5.6.)
+- Other people's data lives on the owner's Drive or server.
+- Saving is slow or multi-step (the save shortcut must never ask anything).
+- Complicated setup for users (beyond Google sign-in and — optionally — pasting a Gemini key).
+- Data loss.
 
-## 3. Ràng buộc
+## 3. Constraints
 
-- **Miễn phí toàn bộ.** Web host trên **GitHub Pages**. Extension phân phối bằng **zip trên GitHub Releases** + README hướng dẫn "Load unpacked" (không lên Chrome Web Store).
-- Trình duyệt mục tiêu bản 1: **Chrome** (Edge nếu không tốn thêm công; Firefox để sau).
-- Không có server riêng: extension và web gọi thẳng Google Drive API và Gemini API từ trình duyệt.
-- Dữ liệu mỗi người nằm trong **Drive appDataFolder** của chính họ (quyền `drive.appdata`, thuộc nhóm không nhạy cảm). Extension và web dùng **chung một Google Cloud project** (appDataFolder gắn theo project).
-- Extension có **ID cố định** (đặt `key` trong manifest) để OAuth chạy được với bản cài từ zip.
-- OAuth consent screen: chế độ Testing (≤100 test user) là đủ để bắt đầu; nếu Testing làm phiên đăng nhập hết hạn sau 7 ngày thì chuyển sang Production (scope không nhạy cảm).
+- **Entirely free.** Web app hosted on **GitHub Pages**. Extension distributed as a **zip on GitHub Releases** + README "Load unpacked" guide (no Chrome Web Store).
+- Target browser for v1: **Chrome** (Edge if it costs nothing extra; Firefox later).
+- No owned backend (except the auth Worker in 5.6): extension and web app call Google Drive API and Gemini API directly from the browser.
+- Each user's data lives in **their own Drive `appDataFolder`** (scope `drive.appdata`, non-sensitive). Extension and web app use **the same Google Cloud project** (appDataFolder is scoped per project).
+- The extension has a **fixed ID** (`key` in the manifest) so OAuth works for zip installs.
+- OAuth consent screen: Testing mode (≤100 test users) is enough to start; if Testing makes sessions expire after 7 days, switch to Production (non-sensitive scope).
 
-## 4. Các hướng đã cân nhắc
+## 4. Approaches considered
 
-| Hướng | Đánh đổi | Kết quả |
+| Approach | Trade-off | Outcome |
 |---|---|---|
-| A. JS thuần, không build | Đơn giản nhưng rối khi nhiều màn hình, không có kiểu dữ liệu, khó đa trình duyệt | Loại |
-| B. Chỉ extension (TS + WXT + Preact) | Cân bằng, nhưng không ôn được trên điện thoại | Loại |
-| **C. Extension để bắt từ + web ôn riêng (GitHub Pages), cùng đồng bộ Drive** | Phải làm 2 sản phẩm và có Drive sync ngay bản 1; đổi lại ôn được trên điện thoại | **Chủ repo chọn** |
+| A. Plain JS, no build step | Simple, but messy with many screens, no types, hard to go cross-browser | Rejected |
+| B. Extension only (TS + WXT + Preact) | Balanced, but no review on phone | Rejected |
+| **C. Extension for capture + separate review web app (GitHub Pages), both synced via Drive** | Two products and Drive sync needed in v1; in return, phone review | **Chosen by owner** |
 
-Nguồn dữ liệu tra từ:
+Lookup data source:
 
-| Hướng | Kết quả |
+| Approach | Outcome |
 |---|---|
-| **Gemini API (mỗi người tự dùng key free)** — một lần gọi trả về nghĩa Việt, định nghĩa Anh, đồng nghĩa, mức độ, câu đồng nghĩa | **Nguồn chính** (chủ repo đồng ý) |
-| Google Translate endpoint không chính thức + từ điển free (vd. dictionaryapi.dev) | **Dự phòng** khi chưa có key hoặc hết quota |
-| Google Cloud Translation chính thức | Loại — cần gắn thẻ thanh toán |
-| Chrome built-in AI (Gemini Nano) | Loại — nhiều máy không chạy được |
+| **Gemini API (each user's own free key)** — one call returns Vietnamese meaning, English definition, synonyms, register, paraphrases | **Primary** (owner agreed) |
+| Unofficial Google Translate endpoint + free dictionary (e.g. dictionaryapi.dev) | **Fallback** when no key or quota exhausted |
+| Official Google Cloud Translation | Rejected — requires a billing card |
+| Chrome built-in AI (Gemini Nano) | Rejected — many machines can't run it |
 
-Kho thẻ: **một kho chung + nhãn tự động + "bộ" do người dùng tạo** (chủ repo chọn cách 3). Đã loại: chỉ kho chung (không gom theo mục đích được), bộ kiểu Anki (làm chậm phím tắt lưu, một thẻ chỉ thuộc một bộ).
+Card store: **one shared pool + automatic tags + user-created "sets"** (owner chose option 3). Rejected: pool only (no grouping by purpose), Anki-style decks (slows the save shortcut; a card belongs to only one deck).
 
-## 5. Những gì đã quyết
+## 5. Decisions
 
-### 5.1 Tra từ (extension)
-- **Cách kích hoạt tra từ là một tùy chọn trong Cài đặt:** (a) bôi đen là hiện nghĩa ngay, hoặc (b) bôi đen rồi phải nhấn phím tắt tra (khi đó chỉ hiện icon nhỏ cạnh vùng chọn; bấm icon cũng tra). Mode hiển thị (5.3) cũng nằm trong Cài đặt.
-- **Phím tắt lưu** luôn lưu ngay (thông báo "Đã lưu ✓"), không chờ tra; nếu chưa có dữ liệu thì thẻ được tạo trước và tự điền nghĩa/đồng nghĩa ở nền (cùng cơ chế với khi hết quota/offline).
-- Popup nằm trong Shadow DOM. Bôi đen trên PDF → extension mở PDF trong **trình xem PDF riêng (PDF.js)** thay cho trình xem mặc định của Chrome, rồi bôi đen như bình thường.
-- Đơn vị lưu: **từ** (lưu theo từ gốc/lemma + dạng đã gặp, vd. `establish` / `establishes`), **cụm**, hoặc **câu**. Với cụm/câu, phần đồng nghĩa là **các cách nói khác** cùng ý, cũng có nhãn mức độ.
-- **Nhãn mức độ** cho từ gốc và mọi đồng nghĩa: 🗣 Thông dụng (dùng được khi nói) · 📝 Trang trọng / ít gặp · 🎓 Học thuật (bài báo, Writing).
-- **Nghĩa trong ngữ cảnh**: Gemini dựa vào câu gốc để chọn nghĩa đúng; đồng nghĩa nhóm theo từng nghĩa.
-- **Nhận diện thẻ = từ gốc + nghĩa** (với cụm/câu: văn bản đã chuẩn hóa + nghĩa). Gặp lại:
-  - **Cùng nghĩa, câu khác** → thêm câu (kèm nguồn, ngày) vào danh sách ngữ cảnh của thẻ cũ; khi ôn hiện câu gặp gần nhất.
-  - **Khác nghĩa** → tạo thẻ mới, lịch ôn riêng.
-  - Cache tra từ theo (từ gốc + câu ngữ cảnh), không chỉ theo từ gốc, để không dùng nhầm nghĩa.
-- **Tra lại một mục đã có trong kho (cùng nghĩa) = coi như đã quên:** tự chấm "Quên" cho thẻ đó (chiều Anh→Việt). *Quyết định của Claude:* tối đa một lần/ngày/thẻ, và bỏ qua thẻ vừa lưu chưa ôn lần nào.
-- Popup có 2 mode (xem 5.3). Mode chỉ quyết định phần nào **hiện**; dữ liệu luôn lưu đầy đủ. Mode ngắn gọn có nút "Xem đủ".
-- Cache: mục đã tra thì không gọi Gemini lại. Khi chưa có key / hết quota: dùng dự phòng (nghĩa Việt + định nghĩa Anh + phiên âm), mức độ = "chưa phân loại", tự bổ sung sau khi có quota.
-- Lưu bằng phím tắt → vào **bộ đang dùng** (nếu có chọn), không hỏi gì thêm.
+### 5.1 Lookup (extension)
+- **How lookup is triggered is a Settings option:** (a) show the meaning immediately on selection, or (b) selection only shows a small icon next to it; lookup happens on the lookup shortcut or a click on the icon. Display mode (5.3) is also in Settings.
+- **The save shortcut** always saves immediately ("Saved ✓" toast) without waiting for a lookup; if no data yet, the card is created first and meaning/synonyms are filled in the background (same mechanism as quota-exhausted/offline).
+- The popup lives in a Shadow DOM. Selecting in a PDF → the extension opens PDFs in its **own PDF.js viewer** instead of Chrome's default viewer, then selection works as usual.
+- Units saved: **word** (stored by lemma + the form met, e.g. `establish` / `establishes`), **phrase**, or **sentence**. For phrases/sentences, the synonym section is **alternative ways to say it**, also register-labelled.
+- **Register labels** for the headword and every synonym: 🗣 Common (fine in speech) · 📝 Formal / less common · 🎓 Academic (papers, Writing).
+- **In-context meaning:** Gemini uses the source sentence to pick the right sense; synonyms are grouped by sense.
+- **Card identity = lemma + sense** (for phrases/sentences: normalized text + sense). On meeting it again:
+  - **Same sense, different sentence** → append the sentence (with source, date) to the existing card's context list; review shows the most recent one.
+  - **Different sense** → new card with its own schedule.
+  - Lookup cache keyed by (lemma + context sentence), not lemma alone, so the wrong sense is never reused.
+- **Looking up an entry that is already in the store (same sense) = forgotten:** automatically rate that card "Again" (English→Vietnamese direction). *Claude's call:* at most once per card per day, and skip cards that have never been reviewed.
+- The popup has 2 modes (see 5.3). Mode only controls what is **shown**; data is always saved in full. Compact mode has a "Show all" button.
+- Cache: already-looked-up entries never call Gemini again. With no key / quota exhausted: use the fallback (Vietnamese meaning + English definition + IPA), register = "unclassified", filled in later when quota is available.
+- Saving via shortcut → goes into the **active set** (if one is selected), no questions asked.
 
-### 5.2 Ví dụ dữ liệu một thẻ (`establish`)
-- establish /ɪˈstæb.lɪʃ/ (verb) 📝 — dạng gặp: establishes
+### 5.2 Example card data (`establish`)
+- establish /ɪˈstæb.lɪʃ/ (verb) 📝 — form met: establishes
 - 🇻🇳 thành lập, thiết lập; xác lập (sự thật)
 - 🇬🇧 to start or create an organization, system or rule that is meant to last a long time
-- Câu gốc: "The study establishes a clear link between sleep and memory." — nguồn URL + ngày
-- Nghĩa trong ngữ cảnh: xác lập, chứng minh
-- Đồng nghĩa "thành lập": 🗣 set up, 🗣 start, 📝 found, 🎓 institute
-- Đồng nghĩa "chứng minh": 🗣 show, 🗣 prove, 📝 demonstrate, 🎓 ascertain
-- Ví dụ thêm (có nhãn mức độ)
+- Source sentence: "The study establishes a clear link between sleep and memory." — source URL + date
+- In-context meaning: xác lập, chứng minh
+- Synonyms, sense "found/set up": 🗣 set up, 🗣 start, 📝 found, 🎓 institute
+- Synonyms, sense "prove": 🗣 show, 🗣 prove, 📝 demonstrate, 🎓 ascertain
+- Extra examples (register-labelled)
 
-### 5.3 Mode hiển thị (có thể thêm mode mới về sau — thiết kế mode như cấu hình "mặt nào hiện trường nào")
+### 5.3 Display modes (more modes may be added later — design a mode as config: "which fields show on which side")
 
-| | Tra từ (popup) | Lật thẻ – chiều Anh→Việt | Lật thẻ – chiều Việt→Anh |
+| | Lookup (popup) | Card – English→Vietnamese | Card – Vietnamese→English |
 |---|---|---|---|
-| **Mode 1 – Đầy đủ** | Toàn bộ dữ liệu | Trước: từ + từ loại + phiên âm 🔊. Sau: toàn bộ dữ liệu | Trước: nghĩa Việt **theo ngữ cảnh** + từ loại (tiếng Việt), không ví dụ. Sau: từ + từ loại + phiên âm 🔊 + toàn bộ dữ liệu |
-| **Mode 2 – Ngắn gọn** | Chỉ nghĩa Việt (+ Lưu, Xem đủ) | Trước: như trên. Sau: nghĩa Việt (theo ngữ cảnh) + câu gốc | Trước: như trên. Sau: từ + từ loại + phiên âm 🔊 + câu gốc |
+| **Mode 1 – Full** | All data | Front: word + part of speech + IPA 🔊. Back: all data | Front: **in-context** Vietnamese meaning + part of speech (in Vietnamese), no examples. Back: word + POS + IPA 🔊 + all data |
+| **Mode 2 – Compact** | Vietnamese meaning only (+ Save, Show all) | Front: same. Back: in-context Vietnamese meaning + source sentence | Front: same. Back: word + POS + IPA 🔊 + source sentence |
 
-Mặt sau luôn có 4 nút chấm: Quên / Khó / Nhớ / Dễ.
+The back always has 4 rating buttons: Again / Hard / Good / Easy (UI: Quên / Khó / Nhớ / Dễ).
 
-### 5.4 Ôn tập (web)
-- Lặp lại ngắt quãng. Mặc định mỗi thẻ chỉ ôn chiều **Anh→Việt**.
-- Công tắc **"Muốn dùng được từ này"** trên từng thẻ (bật lúc lưu hoặc sau đó) → thêm chiều **Việt→Anh** với **lịch ôn riêng**. (Cơ sở: học theo chiều nào thì giỏi chiều đó — receptive vs productive.)
-- Nút **đảo thẻ** cho cả phiên ôn (chỉ đảo vị trí từ và nghĩa, giữ mode).
-- Chọn ôn: tất cả thẻ đến hạn, hoặc chỉ một bộ, hoặc lọc theo nhãn tự động.
-- **Web làm được CRUD đầy đủ**, kể cả **thêm mục mới** (ô nhập từ/cụm/câu + câu ngữ cảnh tùy chọn → tra Gemini như extension), sửa thẻ (vd. sửa câu trả lời sai của Gemini), xóa thẻ, tạo/đổi tên/xóa bộ, thêm/bớt thẻ khỏi bộ, bật/tắt "Muốn dùng được". Extension cũng có các thao tác này. Vì hai nơi cùng sửa được, đồng bộ phải gộp theo từng thẻ và ghi dấu xóa (tombstone).
+### 5.4 Review (web)
+- Spaced repetition. By default each card is reviewed **English→Vietnamese** only.
+- Per-card toggle **"I want to use this word"** (set when saving or later) → adds the **Vietnamese→English** direction with **its own schedule**. (Rationale: you get better at the direction you practise — receptive vs. productive learning.)
+- **Flip-direction** button for a whole session (swaps word and meaning only, keeps the mode).
+- Choose what to review: all due cards, one set, or a filter on automatic tags.
+- **The web app has full CRUD**, including **adding entries** (input for word/phrase/sentence + optional context sentence → Gemini lookup like the extension), editing cards (e.g. fixing a wrong Gemini answer), deleting cards, creating/renaming/deleting sets, adding/removing cards from sets, toggling "I want to use this word". The extension has these actions too. Because both sides can edit, sync must merge per card and record deletions (tombstones).
 
-### 5.5 Kho thẻ & bộ
-- Một kho chung. Nhãn tự động: nguồn (domain/PDF), mức độ, loại (từ/cụm/câu), ngày lưu.
-- "Bộ" = nhãn do người dùng đặt; một thẻ thuộc nhiều bộ; lịch ôn vẫn một (mỗi chiều) cho mỗi thẻ.
-- Có "bộ đang dùng" để phím tắt lưu thẳng vào.
+### 5.5 Store & sets
+- One shared pool. Automatic tags: source (domain/PDF), register, type (word/phrase/sentence), date saved.
+- A "set" = a user-defined tag; a card can belong to many sets; each card still has one schedule (per direction).
+- An "active set" that the save shortcut saves into.
 
-### 5.6 Lưu trữ & đồng bộ
-- Bản làm việc lưu trong trình duyệt (extension và web mỗi bên một bản) → nhanh, offline được.
-- **Bản chính trên Google Drive appDataFolder** của người dùng; tự đẩy lên sau mỗi thay đổi, kéo về khi mở trên máy khác.
-- **Xuất/nhập file `.json`** sao lưu thủ công.
-- Đăng nhập: một nút "Đăng nhập với Google" ở cả extension và web.
-- **Giữ đăng nhập trên web (kể cả điện thoại):** một **Cloudflare Worker (gói free)** làm việc đổi mã đăng nhập lấy refresh token (giữ client secret), để web không phải đăng nhập lại mỗi phiên. Chủ repo đã chọn phương án này. Extension dùng cơ chế đăng nhập của Chrome, không cần Worker.
-- Cài đặt (mode hiển thị, cách kích hoạt tra từ, bộ đang dùng, key Gemini...) đồng bộ qua Drive. *Quyết định của Claude:* key Gemini cũng đồng bộ để chỉ phải nhập một lần (appDataFolder chỉ app này đọc được).
-- Key Gemini: tùy chọn; có trang hướng dẫn 3 bước với nút mở thẳng trang lấy key.
+### 5.6 Storage & sync
+- Working copy stored in the browser (extension and web app each keep one) → fast, works offline.
+- **Source of truth in the user's Google Drive `appDataFolder`**; pushed automatically after each change, pulled when opened on another machine.
+- Manual **`.json` export/import** backup.
+- Sign-in: one "Sign in with Google" button in both the extension and the web app.
+- **Keeping the web app signed in (including on phones):** a **Cloudflare Worker (free tier)** exchanges the auth code for a refresh token (holds the client secret), so the web app doesn't need a fresh sign-in each session. Chosen by owner. The extension uses Chrome's own sign-in (`chrome.identity`) and doesn't need the Worker.
+- Settings (display mode, lookup trigger, active set, Gemini key, …) sync via Drive. *Claude's call:* the Gemini key syncs too so it's entered only once (appDataFolder is readable only by this app).
+- Gemini key: optional; a 3-step guide page with a button that opens the key page directly.
 
-### 5.7 Phím tắt
-Mọi thao tác đều có phím tắt: lưu khi bôi đen, xem đủ/ngắn, lật thẻ, chấm 4 mức, đảo thẻ, bật/tắt "Muốn dùng được", đổi mode, chọn bộ đang dùng, v.v. Phím tắt toàn trình duyệt dùng `chrome.commands` (Chrome gợi ý tối đa 4; người dùng tự đổi ở `chrome://extensions/shortcuts`); phím tắt trong popup/trang ôn do app tự xử lý.
+### 5.7 Keyboard shortcuts
+Every action has a shortcut: save selection, full/compact, flip card, the 4 ratings, flip direction, toggle "I want to use this word", switch mode, choose active set, etc. Browser-wide shortcuts use `chrome.commands` (Chrome suggests at most 4; users can rebind at `chrome://extensions/shortcuts`); shortcuts inside the popup/review page are handled by the app.
 
-### 5.8 Phân phối
-- Web: GitHub Pages, tự deploy khi push lên `main` (GitHub Actions).
-- Worker giữ đăng nhập: Cloudflare Workers free, deploy từ cùng repo (`apps/auth-worker`).
-- Extension: GitHub Actions build zip và gắn vào GitHub Release khi tạo tag; README có hướng dẫn cài từng bước (kèm ảnh) + hướng dẫn lấy key Gemini + lưu ý quyền riêng tư (gói free Gemini có thể dùng dữ liệu gửi lên để cải thiện model).
+### 5.8 Distribution
+- Web: GitHub Pages, auto-deployed on push to `main` (GitHub Actions).
+- Auth Worker: Cloudflare Workers free tier, deployed from the same repo (`apps/auth-worker`).
+- Extension: GitHub Actions builds a zip and attaches it to a GitHub Release on tag; README has a step-by-step install guide (with screenshots) + how to get a Gemini key + privacy note (Gemini's free tier may use submitted content to improve models).
 
-## 6. Công nghệ (quyết định của Claude, chủ repo có thể sửa)
-- TypeScript, monorepo (pnpm workspaces): `packages/core` (kiểu dữ liệu thẻ, lịch ôn, sync Drive, client Gemini + dự phòng, logic mode), `apps/extension` (WXT), `apps/web` (Vite + Preact).
-- Lịch ôn: FSRS (thư viện `ts-fsrs`), khớp sẵn 4 nút chấm.
-- Phát âm: audio từ từ điển nếu có, không thì Web Speech API.
-- Model Gemini: Flash-Lite (quota free cao nhất, đủ cho tra từ); yêu cầu trả về JSON theo schema.
+## 6. Technology (Claude's calls; owner may change)
+- TypeScript monorepo (pnpm workspaces): `packages/core` (card types, scheduling, Drive sync, Gemini client + fallback, mode logic), `apps/extension` (WXT), `apps/web` (Vite + Preact), `apps/auth-worker` (Cloudflare Worker).
+- Scheduling: FSRS (`ts-fsrs`), maps directly to the 4 rating buttons.
+- Pronunciation: dictionary audio when available, otherwise the Web Speech API.
+- Gemini model: Flash-Lite (highest free quota, enough for lookups); responses requested as JSON against a schema.
 
-## 7. Để lại cho người xây dựng
-- Cấu trúc file trong Drive (một file hay nhiều file), cách gộp khi hai máy cùng sửa (đề xuất: theo từng thẻ, bản sửa sau thắng; xóa dùng tombstone; lịch sử ôn thì gộp lại).
-- Cách chặn/chuyển PDF sang trình xem riêng (kể cả PDF trên máy — cần quyền truy cập file URL).
-- Bộ phím tắt mặc định cụ thể.
-- Prompt và JSON schema cho Gemini; xử lý lỗi/quota.
-- Giao diện chi tiết của popup, trang ôn, trang cài đặt, quản lý bộ thẻ.
+## 7. Left to the builder
+- Drive file layout (one file or many), merge rules when two devices edit (suggested: per card, last write wins; tombstones for deletes; review logs merged as a union).
+- How to intercept/redirect PDFs to the bundled viewer (including local PDFs — needs file URL access).
+- The concrete default shortcut set.
+- Gemini prompt and JSON schema; error/quota handling.
+- Detailed UI of the popup, review page, settings page, set management.
 
-## 8. Bản 2 (định hướng)
-- Phụ đề YouTube: bấm từ trong phụ đề → dừng video, popup, lưu kèm câu phụ đề + mốc thời gian.
-- Writing: gạch chân nhẹ từ đã lưu khi người dùng dùng đúng trong ô soạn thảo.
-- Mode 3: câu có chỗ trống (cloze).
-- Hỗ trợ Edge/Firefox chính thức; cân nhắc lên store.
+## 8. v2 (direction)
+- YouTube subtitles: click a word in subtitles → pause video, popup, save with the subtitle line + timestamp.
+- Writing: lightly underline saved words when the user uses them correctly in a text field.
+- Mode 3: cloze sentence (gap-fill).
+- Official Edge/Firefox support; consider store publishing.
