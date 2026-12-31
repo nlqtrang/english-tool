@@ -50,7 +50,7 @@ const ScheduleStateSchema = z.object({
   lastReview: z.number().nullable(),
 });
 
-const CaptureContextSchema = z.object({
+export const CaptureContextSchema = z.object({
   sentence: z.string(),
   formSeen: z.string(),
   sourceUrl: z.string(),
