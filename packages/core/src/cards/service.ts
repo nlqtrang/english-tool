@@ -11,12 +11,14 @@ function appendContext(contexts: CaptureContext[], ctx: CaptureContext): Capture
 async function newCard(repo: CardRepository, capture: Capture, result: LookupResult | null, now: number): Promise<Card> {
   const { activeSetId } = await repo.getSettings();
   const text = normalizeText(capture.text);
+  // Fallback data is shown but the card stays pending so Gemini fills sense/register later.
+  const complete = result !== null && result.source === "gemini";
   return {
     id: crypto.randomUUID(),
-    headword: result ? result.headword : text,
-    senseKey: result ? result.contextSenseKey : "",
+    headword: complete ? result.headword : text,
+    senseKey: complete ? result.contextSenseKey : "",
     kind: result ? result.kind : classifyKind(text),
-    status: result ? "complete" : "pending",
+    status: complete ? "complete" : "pending",
     data: result,
     contexts: [capture.context],
     setIds: activeSetId ? [activeSetId] : [],
@@ -40,7 +42,7 @@ export async function saveCapture(
   result: LookupResult | null,
   now: number,
 ): Promise<{ card: Card; created: boolean }> {
-  if (result) {
+  if (result && result.source === "gemini") {
     const existing = await repo.findByKey(result.headword, result.contextSenseKey);
     if (existing) {
       const card: Card = { ...existing, contexts: appendContext(existing.contexts, capture.context), updatedAt: now };
@@ -53,10 +55,18 @@ export async function saveCapture(
   return { card, created: true };
 }
 
-/** Fill a pending card; merges into an existing card if the identity now collides. */
+/**
+ * Fill a pending card; merges into an existing card if the identity now collides.
+ * A fallback result only refreshes the shown data — the card stays pending.
+ */
 export async function enrichPending(repo: CardRepository, cardId: string, result: LookupResult, now: number): Promise<Card> {
   const pending = await repo.get(cardId);
   if (!pending) throw new Error(`card not found: ${cardId}`);
+  if (result.source === "fallback") {
+    const card: Card = { ...pending, data: result, kind: result.kind, updatedAt: now };
+    await repo.put(card);
+    return card;
+  }
   const existing = await repo.findByKey(result.headword, result.contextSenseKey);
   if (existing && existing.id !== pending.id) {
     const merged: Card = {
