@@ -107,7 +107,7 @@ The back always has 4 rating buttons: Again / Hard / Good / Easy (UI: Quên / Kh
 - **Source of truth in the user's Google Drive `appDataFolder`**; pushed automatically after each change, pulled when opened on another machine.
 - Manual **`.json` export/import** backup.
 - Sign-in: one "Sign in with Google" button in both the extension and the web app.
-- **Keeping the web app signed in (including on phones):** a **Cloudflare Worker (free tier)** exchanges the auth code for a refresh token (holds the client secret), so the web app doesn't need a fresh sign-in each session. Chosen by owner. The extension uses Chrome's own sign-in (`chrome.identity`) and doesn't need the Worker.
+- **Keeping the web app signed in (including on phones):** a **Cloudflare Worker (free tier)** exchanges the auth code for a refresh token (holds the client secret), so the web app doesn't need a fresh sign-in each session. Chosen by owner. The extension signs in with `chrome.identity.launchWebAuthFlow` (PKCE), which also works in Edge; whether it also uses the Worker for refresh tokens is decided in the sync plan.
 - Settings (display mode, lookup trigger, active set, Gemini key, …) sync via Drive. *Claude's call:* the Gemini key syncs too so it's entered only once (appDataFolder is readable only by this app).
 - Gemini key: optional; a 3-step guide page with a button that opens the key page directly.
 
@@ -124,6 +124,9 @@ Every action has a shortcut: save selection, full/compact, flip card, the 4 rati
 - Scheduling: FSRS (`ts-fsrs`), maps directly to the 4 rating buttons.
 - Pronunciation: dictionary audio when available, otherwise the Web Speech API.
 - Gemini model: Flash-Lite (highest free quota, enough for lookups); responses requested as JSON against a schema.
+- **No automated tests** (owner's decision). Verification = typecheck + lint + build + looking at the running app.
+- **Playwright** (dev-only, owner approved) to load the built extension / web app in bundled Chromium and take screenshots for visual checks — a viewing tool, not a test suite.
+- Implementation is split into 3 plans: (1) foundation + core + extension capture, (2) review web app + Drive sync + auth Worker, (3) distribution.
 
 ## 7. Left to the builder
 - Drive file layout (one file or many), merge rules when two devices edit (suggested: per card, last write wins; tombstones for deletes; review logs merged as a union).
