@@ -4,3 +4,7 @@ export * from "./text";
 export * from "./kv";
 export * from "./modes";
 export * from "./schedule";
+export * from "./lookup/errors";
+export * from "./lookup/gemini";
+export * from "./lookup/fallback";
+export * from "./lookup/lookup";
