@@ -1,0 +1,22 @@
+{
+  "name": "english-tool",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "build": "pnpm -r build",
+    "look": "node --experimental-strip-types tools/look.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "playwright": "1.66.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0"
+  }
+}
