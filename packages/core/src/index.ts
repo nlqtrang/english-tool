@@ -22,3 +22,7 @@ export * from "./review/tags";
 export * from "./review/queue";
 export * from "./cards/edit";
 export * from "./cards/enrich";
+export * from "./sync/types";
+export * from "./sync/canonical";
+export * from "./sync/merge";
+export * from "./sync/local";

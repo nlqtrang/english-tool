@@ -12,7 +12,7 @@ export interface CardRepository {
   all(): Promise<Card[]>;
   get(id: string): Promise<Card | undefined>;
   put(card: Card): Promise<void>;
-  /** One read-modify-write for many cards (import, set deletion). */
+  /** One read-modify-write for many cards (import, set deletion, sync apply). */
   putMany(cards: Card[]): Promise<void>;
   /** A live, complete card with this identity. */
   findByKey(headword: string, senseKey: string): Promise<Card | undefined>;
@@ -20,6 +20,8 @@ export interface CardRepository {
   findPending(headword: string): Promise<Card | undefined>;
   allSets(): Promise<CardSet[]>;
   putSet(set: CardSet): Promise<void>;
+  /** Writes many sets with one read and one write. */
+  putSets(sets: CardSet[]): Promise<void>;
   getSettings(): Promise<Settings>;
   putSettings(s: Settings): Promise<void>;
 }
@@ -78,6 +80,14 @@ export function createRepository(kv: KeyValueStore): CardRepository {
       return serial(async () => {
         const map = await sets();
         map[set.id] = set;
+        await kv.set(SETS, map);
+      });
+    },
+    putSets(list) {
+      return serial(async () => {
+        if (list.length === 0) return;
+        const map = await sets();
+        for (const set of list) map[set.id] = set;
         await kv.set(SETS, map);
       });
     },
