@@ -45,7 +45,7 @@ function parseJson(text: string): unknown {
 
 /**
  * POSTs the form to Google and maps the answer to the wire contract.
- * `invalid_grant` → 401 reauth; other 4xx → 400 bad-request; 5xx, network, timeout or an
+ * `invalid_grant` → 401 reauth; other 4xx → 400 bad-request; 3xx (never followed), 5xx, network, timeout or an
  * unreadable success body → 502 upstream.
  */
 export async function requestGoogleToken(route: Route, form: URLSearchParams): Promise<UpstreamResult> {
@@ -56,10 +56,18 @@ export async function requestGoogleToken(route: Route, form: URLSearchParams): P
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: form,
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      // Never follow a redirect: the form (code, refresh token, client secret) goes only to Google.
+      redirect: "manual",
     });
   } catch {
     // Timeout or network failure. The error object is not logged: it could echo the request.
     log(route, null, null, true);
+    return { ok: false, status: 502, error: "upstream" };
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => undefined);
+    log(route, response.status, null, true);
     return { ok: false, status: 502, error: "upstream" };
   }
 

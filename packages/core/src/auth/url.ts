@@ -1,4 +1,4 @@
-﻿import { DRIVE_SCOPE } from "./config";
+import { DRIVE_SCOPE } from "./config";
 
 const AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 

@@ -3,8 +3,9 @@ import type { CaptureContext, Card, CardSet, ScheduleState } from "../types";
 import { canonicalJson, compareStrings } from "./canonical";
 import type { Stamped, SyncSnapshot } from "./types";
 
-// Every rule below is a total order or a set union, so the merge is commutative,
-// associative and idempotent: devices converge no matter who syncs first.
+// The merge is deterministic, commutative (merge(a, b) equals merge(b, a)) and
+// idempotent. It is not associative: with three or more devices, the order in
+// which they sync can change the result.
 // Comparisons never use the locale (compareStrings) or the clock.
 
 function own<T>(record: Record<string, T>, key: string): T | undefined {

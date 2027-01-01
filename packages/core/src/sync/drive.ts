@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NETWORK_TIMEOUT_MS, isAbortError } from "../net";
 import { compareStrings } from "./canonical";
 
 const FILES_URL = "https://www.googleapis.com/drive/v3/files";
@@ -60,9 +61,15 @@ export function createDriveClient(
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (spec.contentType) headers["Content-Type"] = spec.contentType;
     try {
-      return await fetchFn(spec.url, { method: spec.method, headers, body: spec.body });
+      // The timeout also covers reading the body (readText).
+      return await fetchFn(spec.url, {
+        method: spec.method,
+        headers,
+        body: spec.body,
+        signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS),
+      });
     } catch (e) {
-      if (e instanceof TypeError) throw new DriveError("offline", `Drive ${spec.endpoint}: network error`);
+      if (e instanceof TypeError || isAbortError(e)) throw new DriveError("offline", `Drive ${spec.endpoint}: network error`);
       throw e;
     }
   }
@@ -83,7 +90,7 @@ export function createDriveClient(
     try {
       return await res.text();
     } catch (e) {
-      if (e instanceof TypeError) throw new DriveError("offline", `Drive ${endpoint}: network error`);
+      if (e instanceof TypeError || isAbortError(e)) throw new DriveError("offline", `Drive ${endpoint}: network error`);
       throw e;
     }
   }

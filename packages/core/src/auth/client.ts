@@ -1,5 +1,6 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 import type { KeyValueStore } from "../kv";
+import { NETWORK_TIMEOUT_MS, isAbortError } from "../net";
 import { AuthError } from "./errors";
 import { TokenResponseSchema, WorkerErrorSchema, type RefreshRequest, type TokenRequest } from "./wire";
 
@@ -57,6 +58,8 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        // Also covers reading the body below.
+        signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS),
       });
     } catch {
       throw new AuthError("offline", `Auth worker ${path} unreachable`);
@@ -64,7 +67,8 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
     let json: unknown;
     try {
       json = await res.json();
-    } catch {
+    } catch (e) {
+      if (isAbortError(e)) throw new AuthError("offline", `Auth worker ${path} timed out`);
       json = undefined;
     }
     if (!res.ok) {
@@ -83,8 +87,8 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
     return parsed.data;
   }
 
-  async function refresh(tokens: StoredTokens): Promise<string> {
-    const startedAt = signOuts;
+  /** `startedAt` is `signOuts` as captured when getAccessToken was entered. */
+  async function refresh(tokens: StoredTokens, startedAt: number): Promise<string> {
     try {
       const res = await callWorker("/refresh", { refreshToken: tokens.refreshToken });
       if (startedAt !== signOuts) throw new AuthError("signed-out", "Signed out during refresh");
@@ -115,11 +119,14 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
 
     async getAccessToken(forceRefresh = false) {
       if (inFlight) return inFlight;
+      const startedAt = signOuts;
       const tokens = await readTokens();
       if (!tokens) throw new AuthError("signed-out", "Not signed in");
+      // A sign-out while the store was being read: these tokens are already gone.
+      if (startedAt !== signOuts) throw new AuthError("signed-out", "Signed out");
       if (!forceRefresh && tokens.expiresAt - EXPIRY_MARGIN_MS > now()) return tokens.accessToken;
       if (inFlight) return inFlight; // another caller started a refresh while we were reading the store
-      const p = refresh(tokens).finally(() => {
+      const p = refresh(tokens, startedAt).finally(() => {
         inFlight = null;
       });
       inFlight = p;
@@ -141,6 +148,7 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: new URLSearchParams({ token: tokens.refreshToken }),
+            signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS),
           });
         } catch {
           // best effort

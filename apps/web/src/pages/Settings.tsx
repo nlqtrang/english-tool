@@ -153,7 +153,8 @@ function BackupSection() {
     a.href = url;
     a.download = `english-tool-backup-${day}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoking right after click() can cancel the download in Safari.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const doImport = async (file: File) => {
