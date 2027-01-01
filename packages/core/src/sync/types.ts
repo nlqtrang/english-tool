@@ -24,6 +24,7 @@ export interface SyncFile extends SyncSnapshot {
 }
 
 /** The newest Drive file `version` this build can read; a larger one means a newer build wrote it. */
+// Bump together with the `version: z.literal(1)` schema and the written `version: 1` literals (sync.ts, backup.ts).
 export const SUPPORTED_SYNC_VERSION = 1;
 
 export type SyncErrorKind = "signed-out" | "reauth" | "offline" | "drive-error" | "bad-file" | "too-new";
