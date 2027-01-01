@@ -24,6 +24,30 @@ export interface Example {
   register: Register;
 }
 
+/** Another member of a word's family (words only), e.g. "dependence" for "depend". */
+export interface WordFamilyItem {
+  word: string;
+  partOfSpeech: string;
+  meaningVi: string;
+}
+
+/** A dependent preposition / pattern (words only), e.g. "depend on sb/sth". */
+export interface PrepositionPattern {
+  pattern: string;
+  meaningVi: string;
+  example: string;
+}
+
+/**
+ * Gemini-only lookup additions (Plan 3 spec 5.4). Empty arrays mean "fetched, none exist".
+ * `singleVerbs` is filled for phrasal verbs only.
+ */
+export interface LookupExtras {
+  wordFamily: WordFamilyItem[];
+  prepositions: PrepositionPattern[];
+  singleVerbs: Synonym[];
+}
+
 export interface LookupResult {
   kind: EntryKind;
   /** Lemma for words, cleaned text for phrases/sentences. */
@@ -40,6 +64,8 @@ export interface LookupResult {
   contextDefinitionEn: string;
   senses: SenseGroup[];
   examples: Example[];
+  /** Absent = not fetched yet (saved before Plan 3, or fallback data); never set by the fallback. */
+  extras?: LookupExtras;
   source: "gemini" | "fallback";
 }
 
@@ -98,9 +124,14 @@ export interface CardSet {
 
 export type DisplayMode = "full" | "compact";
 export type LookupTrigger = "auto" | "shortcut";
+/** UI language. Card content stays Vietnamese meaning + English definition in both. */
+export type Lang = "vi" | "en";
+export type ThemeSetting = "system" | "light" | "dark";
 
 export interface Settings {
   displayMode: DisplayMode;
   lookupTrigger: LookupTrigger;
   activeSetId: string | null;
+  language: Lang;
+  theme: ThemeSetting;
 }

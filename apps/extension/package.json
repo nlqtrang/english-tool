@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@english-tool/core": "workspace:*",
+    "@english-tool/ui": "workspace:*",
     "pdfjs-dist": "6.5.438",
     "preact": "11.3.0",
     "zod": "4.6.7"

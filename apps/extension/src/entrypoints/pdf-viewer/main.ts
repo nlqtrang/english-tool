@@ -1,12 +1,76 @@
 import { GlobalWorkerOptions, TextLayer, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 // Bundled with the extension — never loaded from a CDN.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, type Lang, type Settings } from "@english-tool/core";
+import { applyTheme, defineStrings, localeOf, translate, type Params } from "@english-tool/ui";
 import { pdfUrlFromViewerUrl } from "../../background/pdf";
 import { mountCapture } from "../../capture/mount";
 import { isErrorResponse, send } from "../../messages";
+import "@english-tool/ui/tokens.css";
 import "./viewer.css";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
+
+const strings = defineStrings({
+  vi: {
+    opening: "Đang mở…",
+    page: "{n} trang",
+    pages: "{n} trang",
+    error: "Lỗi",
+    escape: "Mở bằng trình xem của Chrome",
+    escapeHint: "Để tải về, in, hoặc mở PDF cần đăng nhập",
+    pageFailed: "Không hiển thị được trang {n}.",
+    badUrl: "Không có đường dẫn PDF hợp lệ (chỉ hỗ trợ http, https và file).",
+    fileError:
+      "Không mở được file PDF trên máy. Hãy bật “Cho phép truy cập URL của tệp” cho English Tool trong chrome://extensions.",
+    loadError: "Không tải được file PDF này trong English Tool (mất mạng, link hỏng, hoặc trang cần đăng nhập).",
+  },
+  en: {
+    opening: "Opening…",
+    page: "{n} page",
+    pages: "{n} pages",
+    error: "Error",
+    escape: "Open in Chrome's viewer",
+    escapeHint: "To download, print, or open a PDF that needs a login",
+    pageFailed: "Could not show page {n}.",
+    badUrl: "No valid PDF address (only http, https and file are supported).",
+    fileError:
+      "Could not open the PDF file on this computer. Turn on “Allow access to file URLs” for English Tool in chrome://extensions.",
+    loadError: "Could not load this PDF in English Tool (offline, broken link, or the page needs a login).",
+  },
+});
+type Key = keyof typeof strings.vi;
+
+let lang: Lang = DEFAULT_SETTINGS.language;
+// Themed right away (system) so the chrome never paints without tokens; replaced once settings load.
+let stopTheme = applyTheme(document.documentElement, DEFAULT_SETTINGS.theme);
+/** Elements whose text comes from the catalog, re-rendered when the language changes. */
+const texts = new Map<HTMLElement, () => void>();
+
+const t = (key: Key, params?: Params): string => translate(strings, lang, key, params);
+
+/** Renders `el`'s text now and again after every language change. */
+function localize(el: HTMLElement, render: () => void): void {
+  texts.set(el, render);
+  render();
+}
+
+function applySettings(s: Settings): void {
+  lang = s.language;
+  document.documentElement.lang = localeOf(lang);
+  stopTheme();
+  // The viewer chrome follows the theme; PDF page canvases are drawn by PDF.js and keep their colours.
+  stopTheme = applyTheme(document.documentElement, s.theme);
+  for (const [el, render] of texts) {
+    if (el.isConnected) render();
+    else texts.delete(el);
+  }
+}
+
+async function loadSettings(): Promise<void> {
+  const res = await send({ type: "get-settings" }).catch(() => null);
+  if (res && !isErrorResponse(res)) applySettings(res);
+}
 
 const PAGE_GAP = 16;
 const MIN_SCALE = 0.5;
@@ -40,18 +104,29 @@ function escapeButton(): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "escape";
-  button.textContent = "Mở bằng trình xem của Chrome";
-  button.title = "Để tải về, in, hoặc mở PDF cần đăng nhập";
+  localize(button, () => {
+    button.textContent = t("escape");
+    button.title = t("escapeHint");
+  });
   button.addEventListener("click", () => void openInChrome());
   return button;
 }
 
-function showError(message: string, withEscape: boolean): void {
-  $("status").textContent = "Lỗi";
+function setStatus(key: Key, params?: Params): void {
+  const status = $("status");
+  localize(status, () => {
+    status.textContent = t(key, params);
+  });
+}
+
+function showError(message: Key, withEscape: boolean): void {
+  setStatus("error");
   const box = document.createElement("div");
   box.className = "error";
   const text = document.createElement("p");
-  text.textContent = message;
+  localize(text, () => {
+    text.textContent = t(message);
+  });
   box.append(text);
   if (withEscape) box.append(escapeButton());
   $("pages").replaceChildren(box);
@@ -122,7 +197,7 @@ async function open(url: URL): Promise<void> {
     return holder;
   });
   pages.replaceChildren(...holders);
-  $("status").textContent = `${doc.numPages} trang`;
+  setStatus(doc.numPages === 1 ? "page" : "pages", { n: doc.numPages });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -130,8 +205,11 @@ async function open(url: URL): Promise<void> {
         if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
         observer.unobserve(entry.target);
         const pageNo = Number(entry.target.dataset.page);
-        renderPage(doc, pageNo, entry.target, scale).catch(() => {
-          entry.target.textContent = `Không hiển thị được trang ${pageNo}.`;
+        const target = entry.target;
+        renderPage(doc, pageNo, target, scale).catch(() => {
+          localize(target, () => {
+            target.textContent = t("pageFailed", { n: pageNo });
+          });
         });
       }
     },
@@ -141,21 +219,23 @@ async function open(url: URL): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  setStatus("opening");
+  // Extension page: settings come from the background like everywhere else; a change made in
+  // Options (or by a sync) is applied live.
+  void loadSettings();
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && SETTINGS_KEY in changes) void loadSettings();
+  });
   const url = pdfUrlFromViewerUrl(location.href);
   if (!url) {
-    showError("Không có đường dẫn PDF hợp lệ (chỉ hỗ trợ http, https và file).", false);
+    showError("badUrl", false);
     return;
   }
   $("bar").append(escapeButton());
   try {
     await open(url);
   } catch {
-    showError(
-      url.protocol === "file:"
-        ? "Không mở được file PDF trên máy. Hãy bật “Cho phép truy cập URL của tệp” cho English Tool trong chrome://extensions."
-        : "Không tải được file PDF này trong English Tool (mất mạng, link hỏng, hoặc trang cần đăng nhập).",
-      true,
-    );
+    showError(url.protocol === "file:" ? "fileError" : "loadError", true);
   }
 }
 

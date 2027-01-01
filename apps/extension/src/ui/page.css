@@ -1,36 +1,5 @@
-/* Shared styles for extension pages (options, toolbar popup). */
-:root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --fg: #1d2430;
-  --muted: #5d6675;
-  --border: #dde1e7;
-  --soft: #f0f2f5;
-  --accent: #2f6fde;
-  --accent-fg: #ffffff;
-  --ok: #1b7f3b;
-  --warn: #9a5b00;
-  --danger: #b3261e;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17191e;
-    --surface: #1f232b;
-    --fg: #e7eaf0;
-    --muted: #a3abb9;
-    --border: #363c48;
-    --soft: #282d37;
-    --accent: #6b9cff;
-    --accent-fg: #0d1422;
-    --ok: #6fd08f;
-    --warn: #f3cf86;
-    --danger: #ff8a80;
-    color-scheme: dark;
-  }
-}
-
+/* Shared styles for extension pages (options, toolbar popup). Colours, radii and spacing come
+   from the shared tokens (@english-tool/ui/tokens.css); `data-theme` is set on <html>. */
 * {
   box-sizing: border-box;
 }
@@ -38,8 +7,9 @@
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--fg);
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  color-scheme: light dark;
+  font: var(--text-sm) / var(--leading) var(--font);
 }
 
 h1,
@@ -57,7 +27,8 @@ a {
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .stack > * + * {
@@ -103,17 +74,18 @@ select {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: var(--tap);
   padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--surface);
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--soft);
+  background: var(--surface-2);
 }
 
 .btn:disabled {
@@ -124,7 +96,7 @@ select {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-fg);
+  color: var(--accent-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -134,10 +106,16 @@ select {
 
 .btn-danger {
   color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
 }
 
 .btn-link {
   padding: 0;
+  min-height: 0;
   border: 0;
   background: none;
   color: var(--accent);
@@ -146,10 +124,10 @@ select {
 }
 
 .input {
-  min-height: 34px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--surface);
   min-width: 0;
 }
@@ -159,27 +137,63 @@ select {
 }
 
 :is(.btn, .btn-link, .input, input[type="radio"], input[type="checkbox"], a):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .choice {
+  min-height: var(--tap);
   display: flex;
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
 .choice:has(input:checked) {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  background: var(--accent-soft);
 }
 
 .choice input {
   margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.choices > .choice {
+  flex: 1 1 140px;
+}
+
+.page-main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+}
+
+.set-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.set-row {
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+h1 {
+  font-size: var(--text-xl);
+}
+
+h2 {
+  font-size: var(--text-lg);
+}
+
+h3 {
+  font-size: var(--text-base);
 }
 
 kbd {
@@ -187,8 +201,8 @@ kbd {
   border: 1px solid var(--border);
   border-bottom-width: 2px;
   border-radius: 5px;
-  background: var(--soft);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -199,4 +213,9 @@ kbd {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }

@@ -1,20 +1,30 @@
 import { useEffect, useState } from "preact/hooks";
+import { IconAlert, IconCheck } from "@english-tool/ui";
 
-type Listener = (text: string) => void;
+/** `ok` shows a check, `error` an alert icon and stays longer; `info` is plain text. */
+export type ToastTone = "info" | "ok" | "error";
+
+interface ToastMessage {
+  text: string;
+  tone: ToastTone;
+}
+
+type Listener = (msg: ToastMessage) => void;
 const listeners = new Set<Listener>();
 
-export function showToast(text: string): void {
-  for (const fn of listeners) fn(text);
+/** Shows a short message above the navigation. `text` must already be translated. */
+export function showToast(text: string, tone: ToastTone = "info"): void {
+  for (const fn of listeners) fn({ text, tone });
 }
 
 export function ToastHost() {
-  const [text, setText] = useState<string | null>(null);
+  const [msg, setMsg] = useState<ToastMessage | null>(null);
   useEffect(() => {
     let timer: number | undefined;
-    const fn: Listener = (t) => {
-      setText(t);
+    const fn: Listener = (m) => {
+      setMsg(m);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setText(null), 3000);
+      timer = window.setTimeout(() => setMsg(null), m.tone === "error" ? 5000 : 3000);
     };
     listeners.add(fn);
     return () => {
@@ -24,7 +34,13 @@ export function ToastHost() {
   }, []);
   return (
     <div class="toast-host" role="status" aria-live="polite">
-      {text ? <div class="toast">{text}</div> : null}
+      {msg ? (
+        <div class={`toast toast-${msg.tone}`}>
+          {msg.tone === "ok" ? <IconCheck class="toast-icon" /> : null}
+          {msg.tone === "error" ? <IconAlert class="toast-icon" /> : null}
+          <span>{msg.text}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,25 @@
+/* Sets page (.sets). Scoped here; cards.css is shared and not edited. */
+.sets { display: grid; gap: var(--space-4); min-width: 0; }
+.sets > * { min-width: 0; margin: 0; }
+.sets .page-head { margin-bottom: 0; }
+.sets-new { position: relative; display: flex; gap: var(--space-2); }
+.sets-new input { flex: 1 1 auto; width: auto; min-width: 0; padding-right: 44px; }
+.sets-new-key { position: absolute; right: 100px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.sets-list { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
+.sets-row { display: grid; gap: var(--space-3); margin: 0; }
+.sets-row[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-sm); }
+.sets-row[aria-current="true"] { background: var(--accent-soft); }
+.sets-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sets-name { font-weight: 650; font-size: var(--text-lg); overflow-wrap: anywhere; min-width: 0; }
+.sets-active, .sets-none { display: flex; align-items: flex-start; gap: var(--space-3); min-height: var(--tap); cursor: pointer; }
+.sets-active input, .sets-none input { margin-top: 2px; }
+.sets-active-text, .sets-none-text { display: grid; gap: 2px; }
+.sets-none-title { font-weight: 600; }
+.sets-none { margin: 0; padding-block: var(--space-3); }
+.sets-actions, .sets-edit { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sets-edit input { flex: 1 1 160px; width: auto; min-width: 0; }
+.sets-actions kbd { margin-left: var(--space-1); }
+.sets-hints { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+@media (max-width: 480px) {
+  .sets-actions > * { flex: 1 1 auto; }
+}

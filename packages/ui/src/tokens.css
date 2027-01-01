@@ -1,0 +1,129 @@
+/* Design tokens shared by the web app and every extension surface.
+   A theme is chosen by `data-theme="light" | "dark"` on the themed element (set by
+   `applyTheme`): the document root in pages, an element inside the shadow root for the
+   lookup popup.
+
+   Direction (Plan 3 spec 5.5): calm and card-centred, one indigo accent, neutral cool-grey
+   surfaces, soft shadows, rounded corners, system fonts. Text colours meet WCAG AA (4.5:1)
+   on --bg, --surface and their own -soft backgrounds in both themes; --border-strong meets
+   3:1 on --surface for control outlines. */
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Colour: neutrals */
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --text: #181b22;
+  --muted: #5b6270;
+  --border: #dfe2e8;
+  --border-strong: #848c9b;
+
+  /* Colour: accent and status */
+  --accent: #4352d1;
+  --accent-text: #ffffff;
+  --accent-soft: #eceefc;
+  --focus: #4352d1;
+  --danger: #c2293d;
+  --danger-soft: #fdecee;
+  --ok: #19744a;
+  --ok-soft: #e2f3ea;
+  --warn: #8a5300;
+  --warn-soft: #fff2d9;
+
+  /* Colour: register chips */
+  --reg-common: #19744a;
+  --reg-common-soft: #e2f3ea;
+  --reg-formal: #2459b3;
+  --reg-formal-soft: #e5eefb;
+  --reg-academic: #7b36ad;
+  --reg-academic-soft: #f3e8fa;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.05);
+  --shadow: 0 2px 4px -2px rgb(16 24 40 / 0.06), 0 6px 16px -4px rgb(16 24 40 / 0.1);
+  --shadow-lg: 0 8px 16px -8px rgb(16 24 40 / 0.12), 0 20px 40px -12px rgb(16 24 40 / 0.22);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #111318;
+  --surface: #1a1d24;
+  --surface-2: #242831;
+  --text: #e8eaf0;
+  --muted: #9ba2b0;
+  --border: #2f343f;
+  --border-strong: #6b7383;
+
+  --accent: #8e9bff;
+  --accent-text: #0e1130;
+  --accent-soft: #262b52;
+  --focus: #a6b0ff;
+  --danger: #ff8b98;
+  --danger-soft: #3b1d24;
+  --ok: #5fd39a;
+  --ok-soft: #16301f;
+  --warn: #f0c46a;
+  --warn-soft: #362a12;
+
+  --reg-common: #5fd39a;
+  --reg-common-soft: #16301f;
+  --reg-formal: #82b1ff;
+  --reg-formal-soft: #1b2b47;
+  --reg-academic: #d4a2ff;
+  --reg-academic-soft: #31223f;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow: 0 2px 4px -2px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 10px 20px -10px rgb(0 0 0 / 0.5), 0 24px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Theme-independent tokens. */
+[data-theme] {
+  /* Type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --leading: 1.5;
+  --leading-tight: 1.25;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Sizing */
+  --tap: 44px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 400ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+}

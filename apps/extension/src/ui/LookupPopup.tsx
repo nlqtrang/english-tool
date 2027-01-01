@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CSSProperties, JSX } from "preact";
-import { MODES, type DisplayMode, type FieldId, type LookupResult } from "@english-tool/core";
+import { MAX_SELECTION, MODES, type DisplayMode, type FieldId, type LookupResult } from "@english-tool/core";
+import { IconClose, sharedStrings, useT } from "@english-tool/ui";
 import { toCapture, type CaptureSource, type SelectionInfo } from "../capture/selection";
 import { isErrorResponse, send, type CardSummary, type ErrorResponse, type PopupSize } from "../messages";
 import { Field } from "./fields";
 import { DEFAULT_WIDTH, ESTIMATED_HEIGHT, GAP, placePopup, type Size } from "./position";
+import { popupStrings, type PopupKey } from "./strings";
 
-export const TOO_LONG_MESSAGE = "Đoạn chọn quá dài (tối đa 500 ký tự)";
-export const SAVED_TOAST = "Đã lưu ✓";
 const SAVE_SIZE_DELAY_MS = 500;
 const HEADER_FIELDS: ReadonlySet<FieldId> = new Set(["headword", "partOfSpeech", "ipa", "register"]);
 
@@ -23,20 +23,17 @@ type LookupState =
 type SaveState =
   | { status: "idle" | "saving" | "failed" }
   | { status: "existing"; card: CardSummary }
-  | { status: "saved"; card: CardSummary; label: string };
+  | { status: "saved"; card: CardSummary; label: PopupKey };
 
-const ADDED_LABEL = "Đã thêm câu ✓";
-const ALREADY_LABEL = "Đã có trong bộ thẻ";
-
-const ERROR_TEXT: Record<ErrorResponse["error"], string> = {
-  offline: "Không tra được (mất mạng hoặc dịch vụ bận). Bạn vẫn có thể lưu — nghĩa sẽ được bổ sung sau.",
-  quota: "Gemini đã hết lượt miễn phí. Bạn vẫn có thể lưu — nghĩa sẽ được bổ sung sau.",
-  "no-key": "Chưa có Gemini key.",
-  "invalid-key": "Gemini key không hợp lệ.",
-  "bad-response": "Kết quả tra cứu không đọc được. Thử lại sau.",
-  "invalid-request": "Yêu cầu không hợp lệ.",
-  "invalid-file": "File không hợp lệ.",
-  internal: "Có lỗi xảy ra. Thử lại sau.",
+const ERROR_KEY: Record<ErrorResponse["error"], PopupKey> = {
+  offline: "error.offline",
+  quota: "error.quota",
+  "no-key": "error.no-key",
+  "invalid-key": "error.invalid-key",
+  "bad-response": "error.bad-response",
+  "invalid-request": "error.invalid-request",
+  "invalid-file": "error.invalid-file",
+  internal: "error.internal",
 };
 
 export interface LookupPopupProps {
@@ -50,7 +47,8 @@ export interface LookupPopupProps {
   onClose: () => void;
   /** Called with each successful lookup so the save shortcut can reuse it. */
   onResult: (result: LookupResult) => void;
-  onToast: (message: string) => void;
+  /** Shows a toast; the key is translated by the caller. */
+  onToast: (key: PopupKey) => void;
 }
 
 function isEditableTarget(e: KeyboardEvent): boolean {
@@ -153,14 +151,17 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
   const [lookup, setLookup] = useState<LookupState>({ status: "loading" });
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const { panel, style, startDrag } = usePopupFrame(info, initialMode, savedSize);
+  const t = useT(popupStrings);
+  const ts = useT(sharedStrings);
+  const closeLabel = t("closeKey", { label: ts("action.close") });
 
   const topBar = (
     <div class="et-bar">
-      <div class="et-grip" onPointerDown={startDrag} title="Kéo để di chuyển" aria-hidden="true">
+      <div class="et-grip" onPointerDown={startDrag} title={t("drag")} aria-hidden="true">
         <span />
       </div>
-      <button type="button" class="et-icon-btn et-close" aria-label="Đóng (Esc)" title="Đóng (Esc)" onClick={onClose}>
-        ✕
+      <button type="button" class="et-icon-btn et-close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+        <IconClose size={20} />
       </button>
     </div>
   );
@@ -183,7 +184,7 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
       if (res.source !== "gemini") return;
       const card = await send({ type: "find-card", headword: res.headword, senseKey: res.contextSenseKey, sentence: info.context });
       if (!alive || !card || isErrorResponse(card)) return;
-      setSave(card.hasSentence ? { status: "saved", card, label: ALREADY_LABEL } : { status: "existing", card });
+      setSave(card.hasSentence ? { status: "saved", card, label: "save.already" } : { status: "existing", card });
     })().catch(() => alive && setLookup({ status: "error", error: "internal" }));
     return () => {
       alive = false;
@@ -199,7 +200,7 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
       setSave({ status: "failed" });
       return;
     }
-    const label = res.created ? SAVED_TOAST : ADDED_LABEL;
+    const label: PopupKey = res.created ? "save.saved" : "save.added";
     setSave({ status: "saved", card: res.card, label });
     onToast(label);
   };
@@ -239,7 +240,7 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
     return (
       <div class="et-popup" role="dialog" aria-label="English Tool" style={style} ref={panel}>
         {topBar}
-        <p class="et-error">{TOO_LONG_MESSAGE}</p>
+        <p class="et-error">{t("tooLong", { max: MAX_SELECTION })}</p>
       </div>
     );
   }
@@ -261,9 +262,9 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
           </div>
           {result.source === "fallback" ? (
             <p class="et-notice">
-              <span class="et-badge et-badge-fallback">Bản dịch cơ bản</span>
+              <span class="et-badge et-badge-fallback">{t("fallbackBadge")}</span>
               <button type="button" class="et-link" onClick={() => void send({ type: "open-options" })}>
-                Thêm Gemini key để có nghĩa đầy đủ
+                {t("addKey")}
               </button>
             </p>
           ) : null}
@@ -278,16 +279,18 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
       ) : (
         <>
           <div class="et-head">
-            <div class="et-headword">{info.text}</div>
+            <div class="et-headword" lang="en">
+              {info.text}
+            </div>
           </div>
           {lookup.status === "loading" ? (
-            <div class="et-skeleton" aria-busy="true" aria-label="Đang tra">
+            <div class="et-skeleton" aria-busy="true" aria-label={t("loading")}>
               <span />
               <span />
               <span />
             </div>
           ) : (
-            <p class="et-error">{lookup.status === "error" ? ERROR_TEXT[lookup.error] : ""}</p>
+            <p class="et-error">{lookup.status === "error" ? t(ERROR_KEY[lookup.error]) : ""}</p>
           )}
         </>
       )}
@@ -295,25 +298,25 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, sourc
       <div class="et-actions">
         <button type="button" class="et-btn et-btn-primary" onClick={() => void doSave()} disabled={save.status === "saving" || save.status === "saved"}>
           {save.status === "saved"
-            ? save.label
+            ? t(save.label)
             : save.status === "existing"
-              ? "Thêm câu này"
+              ? t("save.addSentence")
               : save.status === "failed"
-                ? "Lưu lại"
-                : "Lưu"}{" "}
+                ? t("save.retry")
+                : ts("action.save")}{" "}
           <kbd>S</kbd>
         </button>
         <button type="button" class="et-btn" onClick={toggleMode}>
-          {mode === "full" ? "Thu gọn" : "Xem đủ"} <kbd>F</kbd>
+          {mode === "full" ? t("mode.compact") : t("mode.full")} <kbd>F</kbd>
         </button>
-        <label class={knownCard ? "et-toggle" : "et-toggle et-disabled"} title="Thêm chiều Việt → Anh khi ôn">
+        <label class={knownCard ? "et-toggle" : "et-toggle et-disabled"} title={t("productive.hint")}>
           <input
             type="checkbox"
             checked={knownCard?.productive ?? false}
             disabled={!knownCard}
             onChange={() => void toggleProductive()}
           />
-          Muốn dùng được từ này <kbd>P</kbd>
+          {t("productive")} <kbd>P</kbd>
         </label>
       </div>
     </div>
