@@ -1,4 +1,9 @@
+// Base styles first so page stylesheets (imported by the pages below) can override them.
+import "./ui/styles.css";
 import { render } from "preact";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { DEFAULT_SETTINGS, type Settings as SettingsValue } from "@english-tool/core";
+import { I18nProvider, applyTheme, localeOf } from "@english-tool/ui";
 import { startBackground } from "./background";
 import { Add } from "./pages/Add";
 import { CardEdit } from "./pages/CardEdit";
@@ -9,7 +14,6 @@ import { Settings } from "./pages/Settings";
 import { useRoute } from "./router";
 import { AppContext, createApp, type App } from "./state/app";
 import { Layout } from "./ui/Layout";
-import "./ui/styles.css";
 
 function Page() {
   const route = useRoute();
@@ -29,10 +33,42 @@ function Page() {
   }
 }
 
-function Root({ app }: { app: App }) {
+async function readSettings(app: App): Promise<SettingsValue> {
+  try {
+    return await app.repo.getSettings();
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+/** Current settings, re-read after every `app.changed()` (local saves, sync, other tabs). */
+function useSettings(app: App, initial: SettingsValue): SettingsValue {
+  const [settings, setSettings] = useState(initial);
+  useEffect(() => {
+    let latest = 0;
+    return app.subscribe(() => {
+      const seq = ++latest;
+      void readSettings(app).then((s) => {
+        if (seq === latest) setSettings(s);
+      });
+    });
+  }, [app]);
+  return settings;
+}
+
+function Root({ app, initial }: { app: App; initial: SettingsValue }) {
+  const { language, theme } = useSettings(app, initial);
+  const root = document.documentElement;
+  // Layout effects run before paint, so a theme or language change never shows a stale frame.
+  useLayoutEffect(() => applyTheme(root, theme), [root, theme]);
+  useLayoutEffect(() => {
+    root.lang = localeOf(language);
+  }, [root, language]);
   return (
     <AppContext.Provider value={app}>
-      <Page />
+      <I18nProvider lang={language}>
+        <Page />
+      </I18nProvider>
     </AppContext.Provider>
   );
 }
@@ -41,7 +77,9 @@ async function main() {
   const root = document.getElementById("app");
   if (!root) return;
   const app = await createApp();
-  render(<Root app={app} />, root);
+  // Read before the first render so the stored language and theme are used from the start.
+  const initial = await readSettings(app);
+  render(<Root app={app} initial={initial} />, root);
   startBackground(app);
 }
 
