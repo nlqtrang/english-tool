@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "english-tool-auth",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-31",
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  // Public values only. GOOGLE_CLIENT_SECRET comes from `wrangler secret put` (and .dev.vars locally).
+  "vars": {
+    "GOOGLE_CLIENT_ID": "479891069970-s3rstjlet33jr05l1pn9sjfekial31b9.apps.googleusercontent.com",
+    "ALLOWED_ORIGINS": "chrome-extension://onpegbhkijholciembdfpkpokmmbhanf,http://localhost:5173,https://nlqtrang.github.io",
+    "ALLOWED_REDIRECT_URIS": "https://onpegbhkijholciembdfpkpokmmbhanf.chromiumapp.org/,http://localhost:5173/english-tool/,https://nlqtrang.github.io/english-tool/"
+  }
+}

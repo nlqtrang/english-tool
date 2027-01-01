@@ -12,3 +12,6 @@ export * from "./cards/identity";
 export * from "./cards/repository";
 export * from "./cards/service";
 export * from "./backup";
+export * from "./auth/config";
+export * from "./auth/wire";
+export * from "./auth/errors";
