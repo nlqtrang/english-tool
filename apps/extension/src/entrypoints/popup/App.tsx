@@ -1,7 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { WEB_APP_URL } from "@english-tool/core";
 import { viewerUrl } from "../../background/pdf";
+import type { Settings } from "@english-tool/core";
+import { applyTheme, I18nProvider, localeOf, sharedStrings, useT } from "@english-tool/ui";
 import { isErrorResponse, send } from "../../messages";
+import { popupStrings } from "./strings";
 
 const PDF_IN_URL = /\.pdf($|[?#])|\/pdf\//i;
 
@@ -21,7 +24,9 @@ async function looksLikePdf(url: URL): Promise<boolean> {
   }
 }
 
-export function App() {
+function Popup() {
+  const t = useT(popupStrings);
+  const ts = useT(sharedStrings);
   const [stats, setStats] = useState<{ total: number; pending: number; hasKey: boolean } | null>(null);
   const [pdfTab, setPdfTab] = useState<{ id: number; url: string } | null>(null);
 
@@ -46,21 +51,21 @@ export function App() {
       <p aria-live="polite">
         {stats ? (
           <>
-            <b style={{ fontSize: "22px" }}>{stats.total}</b> thẻ
+            <b style={{ fontSize: "22px" }}>{stats.total}</b> {t("cards")}
             {stats.pending > 0 ? (
               <span class="muted small">
                 {" "}
-                · {stats.pending} {stats.hasKey ? "đang chờ bổ sung nghĩa" : "chờ Gemini key để bổ sung nghĩa"}
+                · {stats.pending} {stats.hasKey ? t("pending.withKey") : t("pending.noKey")}
               </span>
             ) : null}
           </>
         ) : (
-          <span class="muted">Đang tải…</span>
+          <span class="muted">{ts("state.loading")}</span>
         )}
       </p>
       {pdfTab ? (
         <button type="button" class="btn btn-primary" style={{ width: "100%" }} onClick={() => void openPdf()}>
-          Mở PDF này trong English Tool
+          {t("openPdf")}
         </button>
       ) : null}
       <div class="row">
@@ -74,7 +79,7 @@ export function App() {
             window.close();
           }}
         >
-          Ôn tập
+          {t("review")}
         </button>
         <button
           type="button"
@@ -85,12 +90,30 @@ export function App() {
             window.close();
           }}
         >
-          Cài đặt
+          {t("settings")}
         </button>
       </div>
       <p class="muted small">
-        Bôi đen chữ trên trang để tra. Lưu nhanh: <kbd>Alt+Shift+S</kbd>
+        {t("hint")}<kbd>Alt+Shift+S</kbd>
       </p>
     </main>
+  );
+}
+
+export function App() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  useEffect(() => {
+    void send({ type: "get-settings" }).then((r) => !isErrorResponse(r) && setSettings(r));
+  }, []);
+  const theme = settings?.theme ?? "system";
+  const lang = settings?.language ?? "vi";
+  useEffect(() => applyTheme(document.documentElement, theme), [theme]);
+  useEffect(() => {
+    document.documentElement.lang = localeOf(lang);
+  }, [lang]);
+  return (
+    <I18nProvider lang={lang}>
+      <Popup />
+    </I18nProvider>
   );
 }
