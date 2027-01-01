@@ -5,12 +5,16 @@ import {
   saveCapture,
   setProductive,
   type CardRepository,
+  type KeyValueStore,
   type LookupDeps,
 } from "@english-tool/core";
 import { RequestSchema, type ErrorResponse, type Request } from "../messages";
+import { getPopupSize, setPopupSize } from "./ui-prefs";
 
 export interface RouterDeps {
   repo: CardRepository;
+  /** Device-local UI preferences (popup size). */
+  kv: KeyValueStore;
   lookupDeps: LookupDeps;
   /** Called after a pending card is saved (kicks off background enrichment). */
   onPendingSaved: () => void;
@@ -35,6 +39,15 @@ async function handle(req: Request, deps: RouterDeps): Promise<unknown> {
       return deps.repo.getSettings();
     case "find-card":
       return (await deps.repo.findByKey(req.headword, req.senseKey)) ?? null;
+    case "open-options":
+      // Content scripts cannot call openOptionsPage themselves.
+      await browser.runtime.openOptionsPage();
+      return { ok: true };
+    case "get-popup-size":
+      return getPopupSize(deps.kv);
+    case "set-popup-size":
+      await setPopupSize(deps.kv, req.size);
+      return { ok: true };
   }
 }
 

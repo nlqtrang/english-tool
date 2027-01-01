@@ -8,6 +8,13 @@ import {
   type Settings,
 } from "@english-tool/core";
 
+/** Last size the user resized the lookup popup to. Per device, so not part of synced Settings. */
+export const PopupSizeSchema = z.object({
+  width: z.number().int().min(280).max(1600),
+  height: z.number().int().min(160).max(1600),
+});
+export type PopupSize = z.infer<typeof PopupSizeSchema>;
+
 /** Messages from content scripts / extension pages to the background. Validated in the router. */
 export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("lookup"), text: z.string().min(1).max(500), context: z.string().max(1000) }),
@@ -19,6 +26,9 @@ export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set-productive"), cardId: z.string().min(1), on: z.boolean() }),
   z.object({ type: z.literal("get-settings") }),
   z.object({ type: z.literal("find-card"), headword: z.string(), senseKey: z.string() }),
+  z.object({ type: z.literal("open-options") }),
+  z.object({ type: z.literal("get-popup-size") }),
+  z.object({ type: z.literal("set-popup-size"), size: PopupSizeSchema }),
 ]);
 export type Request = z.infer<typeof RequestSchema>;
 
@@ -28,6 +38,9 @@ interface ResponseMap {
   "set-productive": Card;
   "get-settings": Settings;
   "find-card": Card | null;
+  "open-options": { ok: true };
+  "get-popup-size": PopupSize | null;
+  "set-popup-size": { ok: true };
 }
 
 export interface ErrorResponse {

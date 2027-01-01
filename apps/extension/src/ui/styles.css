@@ -1,0 +1,426 @@
+/* Lookup UI styles. In the content script these live inside a shadow root (WXT resets
+   inherited styles with `all: initial`), so the host page cannot change how they look.
+   Every class is prefixed `et-` so the same file is also safe in our own PDF viewer page. */
+
+.et-root {
+  --et-bg: #ffffff;
+  --et-fg: #1d2430;
+  --et-muted: #5d6675;
+  --et-border: #dde1e7;
+  --et-soft: #f3f5f8;
+  --et-accent: #2f6fde;
+  --et-accent-fg: #ffffff;
+  --et-current: #eef4ff;
+  --et-warn-bg: #fff4df;
+  --et-warn-fg: #7a4b00;
+  --et-shadow: 0 12px 32px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.08);
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--et-fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  .et-root {
+    --et-bg: #1f232b;
+    --et-fg: #e7eaf0;
+    --et-muted: #a3abb9;
+    --et-border: #363c48;
+    --et-soft: #282d37;
+    --et-accent: #6b9cff;
+    --et-accent-fg: #0d1422;
+    --et-current: #26324a;
+    --et-warn-bg: #3a2e14;
+    --et-warn-fg: #f3cf86;
+    --et-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+.et-root *,
+.et-root *::before,
+.et-root *::after {
+  box-sizing: border-box;
+}
+
+.et-popup {
+  position: fixed;
+  z-index: 2147483647;
+  min-width: 280px;
+  min-height: 160px;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Native resize handle (bottom-right); the chosen size is remembered. */
+  resize: both;
+  padding: 0 16px 10px;
+  background: var(--et-bg);
+  color: var(--et-fg);
+  border: 1px solid var(--et-border);
+  border-radius: 12px;
+  box-shadow: var(--et-shadow);
+  text-align: left;
+}
+
+.et-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  margin: 0 -16px 4px;
+  padding: 2px 6px 0 16px;
+  background: var(--et-bg);
+}
+
+.et-grip {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+  cursor: move;
+  touch-action: none;
+}
+
+.et-grip span {
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--et-border);
+}
+
+.et-grip:hover span {
+  background: var(--et-muted);
+}
+
+.et-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.et-headword {
+  flex-basis: 100%;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.et-pos {
+  font-style: italic;
+  color: var(--et-muted);
+}
+
+.et-ipa {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--et-muted);
+  font-family: "Charis SIL", "Doulos SIL", "Lucida Sans Unicode", system-ui, sans-serif;
+}
+
+.et-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--et-soft);
+  color: var(--et-muted);
+  white-space: nowrap;
+}
+
+.et-badge-fallback {
+  background: var(--et-warn-bg);
+  color: var(--et-warn-fg);
+}
+
+.et-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.et-body > * + * {
+  margin-top: 8px;
+}
+
+.et-meaning,
+.et-definition,
+.et-context-meaning {
+  margin: 0;
+}
+
+.et-meaning {
+  font-size: 16px;
+  font-weight: 550;
+}
+
+.et-flag {
+  display: inline-block;
+  min-width: 24px;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  vertical-align: 1px;
+  background: var(--et-soft);
+  color: var(--et-muted);
+}
+
+.et-label {
+  display: block;
+  font-size: 12px;
+  color: var(--et-muted);
+}
+
+.et-context {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--et-accent);
+  background: var(--et-soft);
+  border-radius: 0 6px 6px 0;
+  font-style: italic;
+  color: var(--et-fg);
+}
+
+.et-sense {
+  padding: 8px 10px;
+  border: 1px solid var(--et-border);
+  border-radius: 8px;
+}
+
+.et-sense + .et-sense {
+  margin-top: 6px;
+}
+
+.et-sense-current {
+  background: var(--et-current);
+  border-color: var(--et-accent);
+}
+
+.et-sense-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.et-sense-vi {
+  font-weight: 400;
+  color: var(--et-muted);
+}
+
+.et-syn-list,
+.et-examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.et-syn {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 1px 0;
+}
+
+.et-syn-icon {
+  flex: none;
+  width: 18px;
+  text-align: center;
+}
+
+.et-syn-text {
+  font-weight: 550;
+}
+
+.et-syn-vi {
+  color: var(--et-muted);
+}
+
+.et-examples li {
+  padding: 2px 0;
+}
+
+.et-error {
+  margin: 4px 0 8px;
+  color: var(--et-warn-fg);
+}
+
+.et-skeleton {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.et-skeleton span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--et-soft) 25%, var(--et-border) 50%, var(--et-soft) 75%);
+  background-size: 200% 100%;
+  animation: et-shimmer 1.2s linear infinite;
+}
+
+.et-skeleton span:nth-child(2) {
+  width: 80%;
+}
+
+.et-skeleton span:nth-child(3) {
+  width: 55%;
+}
+
+@keyframes et-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .et-skeleton span {
+    animation: none;
+  }
+}
+
+.et-actions {
+  position: sticky;
+  bottom: -10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px -16px -10px;
+  padding: 8px 16px 10px;
+  background: var(--et-bg);
+  border-top: 1px solid var(--et-border);
+}
+
+.et-btn,
+.et-icon-btn,
+.et-link,
+.et-trigger {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.et-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--et-border);
+  border-radius: 8px;
+  background: var(--et-bg);
+}
+
+.et-btn:hover:not(:disabled) {
+  background: var(--et-soft);
+}
+
+.et-btn:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.et-btn-primary {
+  background: var(--et-accent);
+  border-color: var(--et-accent);
+  color: var(--et-accent-fg);
+}
+
+.et-btn-primary:hover:not(:disabled) {
+  background: var(--et-accent);
+  filter: brightness(1.08);
+}
+
+.et-btn :focus-visible,
+.et-btn:focus-visible,
+.et-icon-btn:focus-visible,
+.et-link:focus-visible,
+.et-trigger:focus-visible,
+.et-toggle input:focus-visible {
+  outline: 2px solid var(--et-accent);
+  outline-offset: 2px;
+}
+
+kbd {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.et-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.et-toggle.et-disabled {
+  color: var(--et-muted);
+  cursor: default;
+}
+
+.et-icon-btn {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.et-icon-btn:hover {
+  background: var(--et-soft);
+}
+
+.et-close {
+  color: var(--et-muted);
+}
+
+.et-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--et-accent);
+  text-decoration: underline;
+}
+
+.et-trigger {
+  position: fixed;
+  z-index: 2147483647;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--et-border);
+  border-radius: 6px;
+  background: var(--et-bg);
+  box-shadow: var(--et-shadow);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--et-accent);
+}
+
+.et-toast {
+  position: fixed;
+  z-index: 2147483647;
+  right: 20px;
+  bottom: 20px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--et-fg);
+  color: var(--et-bg);
+  box-shadow: var(--et-shadow);
+  font-weight: 550;
+}

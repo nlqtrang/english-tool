@@ -17,7 +17,7 @@ export default defineBackground(() => {
   };
   const enrich = () => void enrichAllPending(repo, lookupDeps, Date.now());
 
-  registerRouter({ repo, lookupDeps, onPendingSaved: enrich });
+  registerRouter({ repo, kv, lookupDeps, onPendingSaved: enrich });
 
   // Pending cards: retry on startup and every 15 minutes.
   void browser.alarms.create(ENRICH_ALARM, { periodInMinutes: ENRICH_PERIOD_MINUTES });
