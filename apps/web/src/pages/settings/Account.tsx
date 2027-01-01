@@ -184,7 +184,7 @@ export function Account() {
     <section class="surface set-section" aria-labelledby="set-account">
       <SectionHead id="set-account" Icon={IconSync} title={t("account.title")} intro={t("account.intro")} />
       <div class="stack">{body}</div>
-      <a class="set-text" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+      <a class="set-link" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
         {ts("common.privacy")}
       </a>
     </section>
