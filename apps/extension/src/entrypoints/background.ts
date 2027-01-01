@@ -1,11 +1,14 @@
 import { createRepository, type LookupDeps } from "@english-tool/core";
 import { ENRICH_ALARM, ENRICH_PERIOD_MINUTES, enrichAllPending } from "../background/enrich";
+import { installPdfRedirect } from "../background/pdf";
 import { registerRouter } from "../background/router";
 import { extensionStore, getGeminiKey, lockStorageToTrustedContexts } from "../background/storage";
 import type { CommandMessage } from "../messages";
 
 export default defineBackground(() => {
   void lockStorageToTrustedContexts();
+  // Dynamic rules persist, but refreshing on every start keeps the viewer URL current.
+  installPdfRedirect().catch(() => console.error("[english-tool] PDF redirect rule failed"));
 
   const kv = extensionStore();
   const repo = createRepository(kv);
