@@ -18,6 +18,8 @@ Area-specific rules live in `.claude/rules/` and load when working on matching p
 - `packages/core` is environment-agnostic: no `chrome.*`, DOM, or Worker globals. Inject storage / fetch / clock.
 - Every Gemini call must have a fallback path (free dictionary / translate) and must never block on a missing key.
 - Sync merge (per card, tombstones) must be deterministic and idempotent.
+- From v1.0.0 on, any change to the shape of synced or backed-up data (cards, sets, settings, review logs) must bump the sync/backup file version and keep reading older versions. Zod strips unknown keys, so an old extension would otherwise drop new fields on its next push.
+- Release the extension with `pnpm release X.Y.Z` (add `--dry-run` to check first).
 - Do not add dependencies without asking the user first.
 
 ## Secrets

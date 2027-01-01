@@ -32,7 +32,7 @@ Primary user: the repo owner. Shared with **a few acquaintances**, fully **free*
 - No owned backend (except the auth Worker in 5.6): extension and web app call Google Drive API and Gemini API directly from the browser.
 - Each user's data lives in **their own Drive `appDataFolder`** (scope `drive.appdata`, non-sensitive). Extension and web app use **the same Google Cloud project** (appDataFolder is scoped per project).
 - The extension has a **fixed ID** (`key` in the manifest) so OAuth works for zip installs.
-- OAuth consent screen: Testing mode (≤100 test users) is enough to start; if Testing makes sessions expire after 7 days, switch to Production (non-sensitive scope).
+- OAuth consent screen: **Production is required** (Testing mode makes refresh tokens expire after 7 days, which would sign friends out weekly). The only scope is the non-sensitive `drive.appdata`.
 
 ## 4. Approaches considered
 
@@ -126,7 +126,7 @@ Every action has a shortcut: save selection, full/compact, flip card, the 4 rati
 - Gemini model: Flash-Lite (highest free quota, enough for lookups); responses requested as JSON against a schema.
 - **No automated tests** (owner's decision). Verification = typecheck + lint + build + looking at the running app.
 - **Playwright** (dev-only, owner approved) to load the built extension / web app in bundled Chromium and take screenshots for visual checks — a viewing tool, not a test suite.
-- Implementation is split into 3 plans: (1) foundation + core + extension capture, (2) review web app + Drive sync + auth Worker, (3) distribution.
+- Implementation was split into 4 plans: (1) foundation + core + extension capture, (2) review web app + Drive sync + auth Worker, (3) features and refactor, (4) distribution (CI and deploys, GitHub Releases, update check, `too-new` sync guard, privacy page, CSP, README). See `docs/superpowers/plans/` and the matching specs.
 
 ## 7. Left to the builder
 - Drive file layout (one file or many), merge rules when two devices edit (suggested: per card, last write wins; tombstones for deletes; review logs merged as a union).
