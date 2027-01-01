@@ -1,4 +1,5 @@
 import type { KeyValueStore } from "../kv";
+import { LookupResultSchema } from "../schemas";
 import { djb2, normalizeText } from "../text";
 import type { LookupResult } from "../types";
 import { isLookupError } from "./errors";
@@ -37,8 +38,11 @@ async function cachePut(cache: KeyValueStore, key: string, value: LookupResult):
  */
 export async function lookup(input: LookupInput, deps: LookupDeps): Promise<LookupResult> {
   const key = cacheKey(input.text, input.context);
-  const cached = await deps.cache.get<LookupResult>(CACHE_PREFIX + key);
-  if (cached) return cached;
+  const cached = LookupResultSchema.safeParse(await deps.cache.get<unknown>(CACHE_PREFIX + key));
+  const old = cached.success ? cached.data : null; // an invalid cached value is a miss
+  // A word/phrase cached before Plan 3 has no extras: refetch when a key exists.
+  const needsExtras = old !== null && old.extras === undefined && old.kind !== "sentence";
+  if (old && !needsExtras) return old;
 
   const apiKey = await deps.getApiKey();
   if (apiKey) {
@@ -48,8 +52,8 @@ export async function lookup(input: LookupInput, deps: LookupDeps): Promise<Look
       return result;
     } catch (e) {
       if (!isLookupError(e)) throw e;
-      // invalid-key / quota / offline / bad-response → use the fallback below
+      // invalid-key / quota / offline / bad-response → the old cached value, else the fallback
     }
   }
-  return fallbackLookup(input, deps.fetchFn);
+  return old ?? fallbackLookup(input, deps.fetchFn);
 }
