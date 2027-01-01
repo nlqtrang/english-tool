@@ -1,7 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
+import { z } from "zod";
 import {
   AuthError,
   SYNC_META_KEY,
+  SyncErrorKindSchema,
   canonicalJson,
   createDriveClient,
   enrichAllPending,
@@ -12,7 +14,8 @@ import {
   type SyncErrorKind,
   type SyncResult,
 } from "@english-tool/core";
-import { GEMINI_KEY, type App } from "../state/app";
+import { GEMINI_KEY, type App, type DataChangeSource } from "../state/app";
+import { ENRICH_LOCK, SYNC_LOCK, openTabChannel, tryLock, withLock } from "./tabs";
 
 export type SyncStatus =
   | { state: "signed-out" }
@@ -37,6 +40,17 @@ const DEBOUNCE_MS = 5_000;
 const VISIBLE_MIN_INTERVAL_MS = 30_000;
 const SIGNED_OUT: SyncStatus = { state: "signed-out" };
 
+/** The tab that runs a sync shares its status with the others (they do not sync meanwhile). */
+const SYNC_CHANNEL = "english-tool:sync";
+const SyncStatusSchema: z.ZodType<SyncStatus> = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("signed-out") }),
+  z.object({ state: z.literal("syncing") }),
+  z.object({ state: z.literal("ok"), at: z.number() }),
+  z.object({ state: z.literal("error"), error: SyncErrorKindSchema }),
+]);
+const SyncMessageSchema = z.object({ type: z.literal("sync-status"), status: SyncStatusSchema });
+type SyncMessage = z.infer<typeof SyncMessageSchema>;
+
 const noop = () => undefined;
 
 export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunner {
@@ -56,6 +70,17 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
   let enrichQueued = false;
   /** True while the runner itself calls app.changed(), so that it is not taken as a local edit. */
   let ownChange = false;
+  /** True while this tab holds the cross-tab sync lock. */
+  let holdingSyncLock = false;
+  /** Sign-outs in flight here: another tab's ok / syncing must not re-activate this runner. */
+  let signingOut = 0;
+  /** A watch on another tab's sync is queued (see watchOtherSync). */
+  let watching = false;
+  /** True during the watch's short hold of the sync lock. */
+  let watchHolding = false;
+  /** A sync here was skipped because the watch held the lock, or the watch asks for one. */
+  let syncAfterWatch = false;
+  const channel = openTabChannel<SyncMessage>(SYNC_CHANNEL, SyncMessageSchema);
 
   // Sync and enrichment both write cards; they run one after the other, never together.
   let tail: Promise<void> = Promise.resolve();
@@ -70,13 +95,20 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     for (const fn of [...listeners]) fn(s);
   }
 
+  /** A status every tab shows: set here and sent to the other tabs. */
+  function publish(s: SyncStatus): void {
+    setStatus(s);
+    channel.post({ type: "sync-status", status: s });
+  }
+
   function clearTimer(): void {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   }
 
+  // syncOnce applies under `app.withWriteLock` (passed as its lock), so it writes unlocked.
   const local: LocalSide = {
-    repo: app.repo,
+    repo: app.repoInLock,
     getGeminiKey: async () => {
       const v = await app.kv.get<unknown>(GEMINI_KEY);
       return typeof v === "string" ? v : null;
@@ -107,11 +139,13 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     void exclusive(async () => {
       enrichQueued = false;
       try {
-        // No lock: this whole run already holds `exclusive` (passing it would deadlock).
+        // One tab at a time; if another tab is enriching, it covers these cards.
         const { fetchFn, getApiKey } = app.lookupDeps;
-        const done = await enrichAllPending(app.repo, { fetchFn, getApiKey, now: app.now });
+        const result = await tryLock(ENRICH_LOCK, () =>
+          enrichAllPending(app.repoInLock, { fetchFn, getApiKey, now: app.now, lock: app.withWriteLock }),
+        );
         // Enriched cards are a local change: the debounce below picks them up for sync.
-        if (done > 0) app.changed();
+        if (result.acquired && result.value > 0) app.changed();
       } catch {
         // Lookup/storage trouble; the next run retries.
       }
@@ -124,11 +158,31 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     clearTimer();
   }
 
+  /**
+   * Runs the sync loop holding the cross-tab sync lock for the whole run. When another tab
+   * holds it, this tab does not sync: that tab's status reaches this one via the channel,
+   * its writes refresh this tab's data, and it reruns for changes made here meanwhile.
+   */
+  async function syncLoopLocked(gen: number): Promise<void> {
+    const result = await tryLock(SYNC_LOCK, async () => {
+      holdingSyncLock = true;
+      try {
+        await syncLoop(gen);
+      } finally {
+        holdingSyncLock = false;
+      }
+    });
+    if (!result.acquired) {
+      rerun = false;
+      if (watchHolding) syncAfterWatch = true; // only our own short check held it
+    }
+  }
+
   async function syncLoop(gen: number): Promise<void> {
     do {
       if (gen !== generation || !active) return;
       rerun = false;
-      setStatus({ state: "syncing" });
+      publish({ state: "syncing" });
       // A sign-out during this sync makes further token requests fail instead of refreshing.
       const drive = createDriveClient(fetch.bind(globalThis), (force) =>
         gen === generation ? auth.getAccessToken(force) : Promise.reject(new AuthError("signed-out", "Signed out")),
@@ -138,7 +192,7 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
       // for, so this sync must not start (its meta write would outlive the sign-out).
       // From here to `running = run` nothing awaits.
       if (gen !== generation) return;
-      const run = syncOnce({ local, kv: app.kv, drive, now: app.now });
+      const run = syncOnce({ local, kv: app.kv, drive, now: app.now, lock: app.withWriteLock });
       running = run;
       const result = await run;
       running = null;
@@ -146,7 +200,7 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
       lastFinishedAt = app.now();
 
       if (result.ok) {
-        setStatus({ state: "ok", at: lastFinishedAt });
+        publish({ state: "ok", at: lastFinishedAt });
         const settingsChanged = before !== (await settingsFingerprint());
         if (result.cardsChanged > 0 || settingsChanged) notifyOwnChange();
         if (result.cardsChanged > 0) enrichSoon();
@@ -156,23 +210,23 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
       switch (result.error) {
         case "signed-out":
           stop();
-          setStatus(SIGNED_OUT);
+          publish(SIGNED_OUT);
           return;
         case "reauth":
           // No retries until the user signs in again (Review Focus #3).
           stop();
-          setStatus({ state: "error", error: "reauth" });
+          publish({ state: "error", error: "reauth" });
           return;
         case "offline":
           // Wait for the `online` / `visibilitychange` events instead of retrying.
           rerun = false;
-          setStatus({ state: "error", error: "offline" });
+          publish({ state: "error", error: "offline" });
           return;
         case "drive-error":
         case "bad-file":
           // The next change, manual sync, or visibility trigger tries again.
           rerun = false;
-          setStatus({ state: "error", error: result.error });
+          publish({ state: "error", error: result.error });
           return;
       }
     } while (rerun);
@@ -186,10 +240,10 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     }
     const gen = generation;
     const task = exclusive(() =>
-      syncLoop(gen).catch(() => {
+      syncLoopLocked(gen).catch(() => {
         // Only local storage reads can throw here (syncOnce never throws).
         running = null;
-        if (gen === generation) setStatus({ state: "error", error: "drive-error" });
+        if (gen === generation) publish({ state: "error", error: "drive-error" });
       }),
     ).finally(() => {
       syncTask = null;
@@ -218,7 +272,69 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     void requestSync();
   }
 
+  /** Another tab wrote while this one syncs: sync again so that change is not missed. */
+  function onDataChange(source: DataChangeSource): void {
+    if (source === "remote" && holdingSyncLock) rerun = true;
+  }
+
+  /** Show a status that another tab's sync produced; its writes already refresh this tab's data. */
+  function applyOtherStatus(s: SyncStatus): void {
+    if (s.state === "signed-out" || (s.state === "error" && (s.error === "reauth" || s.error === "signed-out"))) {
+      stop();
+    } else if (s.state === "ok" || s.state === "syncing") {
+      if (signingOut > 0) return; // this tab's sign-out wins
+      if (s.state === "ok") {
+        lastFinishedAt = s.at;
+        active = true; // signed in (maybe in that tab): this tab's triggers may sync again
+      }
+    }
+    setStatus(s);
+  }
+
+  /**
+   * Another tab is syncing. Wait for the sync lock; if this tab still shows "syncing" once it
+   * is free, that tab ended without a final status (closed or crashed mid-sync), so show the
+   * last result from the sync meta instead. The lock is held only for that check.
+   */
+  function watchOtherSync(): void {
+    if (watching) return;
+    watching = true;
+    void withLock(SYNC_LOCK, async () => {
+      watchHolding = true;
+      try {
+        // A sign-out here in the meantime decides the status instead.
+        if (current.state !== "syncing" || signingOut > 0) return;
+        const { lastSyncAt, lastError } = await readSyncMeta(app.kv);
+        if (current.state !== "syncing" || signingOut > 0) return;
+        if (lastError !== null) applyOtherStatus(lastError === "signed-out" ? SIGNED_OUT : { state: "error", error: lastError });
+        else if (lastSyncAt !== null) applyOtherStatus({ state: "ok", at: lastSyncAt });
+        else if (await auth.isSignedIn()) {
+          // It died during the very first sync: there is no result to show, so sync here.
+          active = true;
+          syncAfterWatch = true;
+        } else setStatus(SIGNED_OUT);
+      } finally {
+        watchHolding = false;
+      }
+    })
+      .catch(noop)
+      .finally(() => {
+        watching = false;
+        if (syncAfterWatch) {
+          syncAfterWatch = false;
+          void requestSync();
+        }
+      });
+  }
+
+  function onSyncMessage(msg: SyncMessage): void {
+    applyOtherStatus(msg.status);
+    if (msg.status.state === "syncing" && signingOut === 0) watchOtherSync();
+  }
+
   app.subscribe(onLocalChange);
+  app.subscribeData(onDataChange);
+  channel.subscribe(onSyncMessage);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("online", onOnline);
 
@@ -256,17 +372,22 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
 
     async signOut() {
       generation++;
+      signingOut++;
       stop();
       try {
         // Let a running sync settle first: a token refresh finishing after sign-out
-        // would otherwise write tokens back.
+        // would otherwise write tokens back. The sync lock also waits for another tab's sync.
         if (running) await running.catch(noop);
-        await auth.signOut();
-        // A different account may sign in next: start over as a fresh device (local cards stay).
-        await app.kv.remove(SYNC_META_KEY);
-        if (await auth.isSignedIn()) await auth.signOut();
+        await withLock(SYNC_LOCK, async () => {
+          await auth.signOut();
+          // A different account may sign in next: start over as a fresh device (local cards stay).
+          await app.kv.remove(SYNC_META_KEY);
+          if (await auth.isSignedIn()) await auth.signOut();
+        });
       } finally {
-        setStatus(SIGNED_OUT);
+        stop(); // nothing that arrived meanwhile may leave this tab active
+        publish(SIGNED_OUT);
+        signingOut--;
       }
     },
   };
