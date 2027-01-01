@@ -1,4 +1,5 @@
 import type { QueueItem, Rating } from "@english-tool/core";
+import { href, parseHash } from "../../router";
 
 export interface Session {
   queue: QueueItem[];
@@ -17,35 +18,34 @@ export interface Session {
 export const RETURN_TO_KEY = "et:return-to";
 
 /*
- * The session in progress outlives the Review component for the rest of this page load, so
- * leaving for card edit (E) and coming back resumes at the same card. It is only resumed on
- * a return from card edit; any other visit to Review starts fresh.
+ * A session left for card edit (E) outlives the Review component for the rest of this page
+ * load, so coming back resumes at the same card. It is resumed only by the next Review mount,
+ * and only if that mount is at the route it left for edit; a mount at any other route (e.g.
+ * another set's "review this set") starts fresh. Either way the kept session is spent.
  */
-let kept: Session | null = null;
-let returning = false;
+let kept: { session: Session; returnTo: string } | null = null;
 
-/** Called on every session change while Review is mounted. */
-export function keepSession(session: Session | null): void {
-  kept = session;
+/** Both hashes name the same route ("" and "#/review" are both the unfiltered review). */
+function sameRoute(a: string, b: string): boolean {
+  return href(parseHash(a)) === href(parseHash(b));
 }
 
-/** On mount: the kept session if this is a return from card edit, otherwise nothing. */
+/** On mount: the kept session if Review is back at the route it left for edit, otherwise nothing. */
 export function resumeSession(): Session | null {
-  const session = returning ? kept : null;
-  returning = false;
-  kept = session;
+  const left = kept;
+  kept = null;
   try {
     // A return through the browser's Back button leaves the key behind; it is spent now.
     sessionStorage.removeItem(RETURN_TO_KEY);
   } catch {
     // Storage unavailable (privacy mode): nothing to clean up.
   }
-  return session;
+  return left !== null && sameRoute(window.location.hash, left.returnTo) ? left.session : null;
 }
 
-/** Before opening card edit: remember the session and where to come back to. */
-export function leaveForEdit(returnTo: string): void {
-  returning = kept !== null;
+/** Before opening card edit: keep the session as shown now and where to come back to. */
+export function leaveForEdit(returnTo: string, session: Session | null): void {
+  kept = session !== null ? { session, returnTo } : null;
   try {
     sessionStorage.setItem(RETURN_TO_KEY, returnTo);
   } catch {

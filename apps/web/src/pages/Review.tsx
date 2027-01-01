@@ -17,7 +17,7 @@ import { showToast } from "../ui/Toast";
 import { CardView } from "./review/CardView";
 import { Done } from "./review/Done";
 import { RatingBar, RATINGS } from "./review/RatingBar";
-import { keepSession, leaveForEdit, resumeSession, type Session } from "./review/session";
+import { leaveForEdit, resumeSession, type Session } from "./review/session";
 import { filterKey, Start } from "./review/Start";
 import { reviewStrings } from "./review/strings";
 import { useRevealKey } from "./review/useRevealKey";
@@ -42,7 +42,6 @@ export function Review({ filter }: { filter: ReviewFilter }) {
 
   // A session left for card edit (E) is resumed on the way back; see review/session.ts.
   const [session, setSession] = useState<Session | null>(resumeSession);
-  useEffect(() => keepSession(session), [session]);
 
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -154,7 +153,8 @@ export function Review({ filter }: { filter: ReviewFilter }) {
   };
 
   const editHref = card ? href({ page: "card", id: card.id }) : "";
-  const prepareEdit = () => leaveForEdit(href({ page: "review", filter }));
+  // Hands over the session as rendered now (an effect could still be waiting for the next paint).
+  const prepareEdit = () => leaveForEdit(href({ page: "review", filter }), session);
   const edit = () => {
     if (!card) return;
     prepareEdit();
