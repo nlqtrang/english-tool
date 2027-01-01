@@ -1,111 +1,178 @@
 import { useState } from "preact/hooks";
 import type { SyncErrorKind } from "@english-tool/core";
-import { startSignIn } from "../../auth/signin";
-import { getSyncRunner, relativeTime, useNow, useSyncStatus } from "../../sync/runner";
+import { IconAlert, IconCheck, IconSync, relativeTime, sharedStrings, useLang, useT } from "@english-tool/ui";
+import { startSignIn, useSignInPhase } from "../../auth/signin";
+import { getSyncRunner, useNow, useSyncStatus } from "../../sync/runner";
 import { showToast } from "../../ui/Toast";
+import { useShortcuts } from "../../ui/shortcuts";
+import { KeyHint, SectionHead } from "./parts";
+import { settingsStrings } from "./strings";
 
-const ERROR_TEXT: Record<SyncErrorKind, string> = {
-  "signed-out": "Chưa đăng nhập",
-  reauth: "Cần đăng nhập lại",
-  offline: "Lỗi đồng bộ: không có kết nối mạng. Sẽ thử lại khi có mạng.",
-  "drive-error": "Lỗi đồng bộ: Google Drive đang gặp sự cố. Thử lại sau.",
-  "bad-file": "Lỗi đồng bộ: file trên Drive không đọc được",
+/**
+ * Account shortcuts: `keys` are KeyboardEvent.key values (both cases where Shift must not
+ * matter), `label` is what the kbd hints and the shortcut table show.
+ */
+export const ACCOUNT_KEYS = {
+  signIn: { keys: ["g", "G"], label: "G" },
+  syncNow: { keys: ["s", "S"], label: "S" },
+  signOut: { keys: ["O"], label: "Shift+O" },
+} as const;
+
+type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile";
+const ERROR_KEY: Record<SyncErrorKind, SyncErrorKey> = {
+  "signed-out": "sync.signedOut",
+  reauth: "sync.reauth",
+  offline: "sync.offline",
+  "drive-error": "sync.driveError",
+  "bad-file": "sync.badFile",
 };
 
-function SignInButton({ label }: { label: string }) {
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    try {
-      await startSignIn();
-    } catch {
-      setBusy(false);
-      showToast("Đăng nhập không thành công");
-    }
-  };
+function Pending({ text }: { text: string }) {
   return (
-    <button type="button" class="primary" disabled={busy} onClick={() => void go()}>
-      {label}
-    </button>
+    <p class="set-pending" role="status">
+      <span class="set-spinner" aria-hidden="true" />
+      {text}
+    </p>
   );
 }
 
+/** Only the actions available right now get a key, so an unavailable one does not eat it. */
+function shortcutMap(entries: [readonly string[], () => void, boolean][]): Record<string, () => void> {
+  const map: Record<string, () => void> = {};
+  for (const [keys, fn, enabled] of entries) if (enabled) for (const key of keys) map[key] = fn;
+  return map;
+}
+
 export function Account() {
+  const t = useT(settingsStrings);
+  const ts = useT(sharedStrings);
+  const lang = useLang();
   const status = useSyncStatus();
+  const phase = useSignInPhase();
   const now = useNow(30_000, Date.now);
-  const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  // While the status still holds its "signed-out" placeholder, the sign-in phase decides.
+  const view =
+    phase === "exchanging"
+      ? "exchanging"
+      : status.state === "signed-out" && phase === "starting"
+        ? "checking"
+        : status.state === "signed-out"
+          ? "signed-out"
+          : status.state === "error" && status.error === "reauth"
+            ? "reauth"
+            : "signed-in";
+  const redirecting = phase === "redirecting";
+  const canSignIn = (view === "signed-out" || view === "reauth") && !redirecting && !signingOut;
+  const canSyncNow = view === "signed-in" && status.state !== "syncing" && !signingOut;
+  const canSignOut = (view === "signed-in" || view === "reauth") && !redirecting && !signingOut;
+
+  const signIn = async () => {
+    try {
+      await startSignIn();
+    } catch {
+      showToast(t("account.signInFailed"), "error");
+    }
+  };
 
   const syncNow = async () => {
     await getSyncRunner()?.syncNow();
   };
 
   const signOut = async () => {
-    setBusy(true);
+    setSigningOut(true);
     try {
       await getSyncRunner()?.signOut();
-      showToast("Đã đăng xuất. Thẻ vẫn còn trên thiết bị này.");
+      showToast(t("account.signedOut"), "ok");
+    } catch {
+      showToast(ts("error.generic"), "error");
     } finally {
-      setBusy(false);
+      setSigningOut(false);
     }
   };
 
-  const signOutButton = (
-    <button type="button" disabled={busy} onClick={() => void signOut()}>
-      Đăng xuất
+  useShortcuts(
+    shortcutMap([
+      [ACCOUNT_KEYS.signIn.keys, () => void signIn(), canSignIn],
+      [ACCOUNT_KEYS.syncNow.keys, () => void syncNow(), canSyncNow],
+      [ACCOUNT_KEYS.signOut.keys, () => void signOut(), canSignOut],
+    ]),
+  );
+
+  const signInButton = (label: string) => (
+    <button type="button" class="btn-primary" disabled={!canSignIn} onClick={() => void signIn()}>
+      {redirecting ? t("account.redirecting") : label}
+      {redirecting ? null : <KeyHint label={ACCOUNT_KEYS.signIn.label} />}
     </button>
   );
 
-  if (status.state === "signed-out") {
-    return (
-      <div class="account">
-        <p class="muted">Đồng bộ thẻ qua Google Drive của bạn</p>
-        <div class="row">
-          <SignInButton label="Đăng nhập với Google" />
-        </div>
-      </div>
-    );
-  }
+  const signOutButton = (
+    <button type="button" class="btn-ghost" disabled={!canSignOut} onClick={() => void signOut()}>
+      {t("account.signOut")}
+      <KeyHint label={ACCOUNT_KEYS.signOut.label} />
+    </button>
+  );
 
-  if (status.state === "error" && status.error === "reauth") {
-    return (
-      <div class="account">
-        <p class="status-bad" role="status">
-          Cần đăng nhập lại để tiếp tục đồng bộ. Thẻ trên thiết bị này vẫn còn nguyên.
-        </p>
+  let body;
+  if (view === "exchanging") {
+    body = <Pending text={t("account.exchanging")} />;
+  } else if (view === "checking") {
+    body = <Pending text={t("account.checking")} />;
+  } else if (view === "signed-out") {
+    body = (
+      <>
+        <p class="muted set-text">{t("account.signedOutNote")}</p>
+        <div class="row">{signInButton(t("account.signIn"))}</div>
+      </>
+    );
+  } else if (view === "reauth") {
+    body = (
+      <>
+        <div class="notice notice-warn" role="status">
+          <IconAlert />
+          <p>{t("account.reauth")}</p>
+        </div>
         <div class="row">
-          <SignInButton label="Đăng nhập lại với Google" />
+          {signInButton(t("account.signInAgain"))}
           {signOutButton}
         </div>
-      </div>
+      </>
     );
-  }
-
-  let line: string;
-  let bad = false;
-  if (status.state === "syncing") line = "Đang đồng bộ…";
-  else if (status.state === "ok") line = `Đồng bộ lần cuối: ${relativeTime(status.at, now)}`;
-  else {
-    line = ERROR_TEXT[status.error];
-    bad = true;
+  } else {
+    const line =
+      status.state === "syncing"
+        ? ts("sync.syncing")
+        : status.state === "ok"
+          ? ts("sync.lastSynced", { time: relativeTime(status.at, now, lang) })
+          : status.state === "error"
+            ? ts(ERROR_KEY[status.error])
+            : ts("sync.never");
+    const tone = status.state === "error" ? "bad" : status.state === "syncing" ? "busy" : "ok";
+    body = (
+      <>
+        <p class="muted set-text">{t("account.signedIn")}</p>
+        <p class={`set-sync set-sync-${tone}`} role="status">
+          {tone === "ok" ? <IconCheck size={18} /> : null}
+          {tone === "busy" ? <IconSync size={18} class="spin" /> : null}
+          {tone === "bad" ? <IconAlert size={18} /> : null}
+          <span>{line}</span>
+        </p>
+        <div class="row">
+          <button type="button" class="btn-primary" disabled={!canSyncNow} onClick={() => void syncNow()}>
+            {t("account.syncNow")}
+            <KeyHint label={ACCOUNT_KEYS.syncNow.label} />
+          </button>
+          {signOutButton}
+        </div>
+      </>
+    );
   }
 
   return (
-    <div class="account">
-      <p class="muted">Đã đăng nhập. Thẻ được đồng bộ qua Google Drive của bạn.</p>
-      <p class={bad ? "status-bad" : undefined} role="status">
-        {line}
-      </p>
-      <div class="row">
-        <button
-          type="button"
-          class="primary"
-          disabled={busy || status.state === "syncing"}
-          onClick={() => void syncNow()}
-        >
-          Đồng bộ ngay
-        </button>
-        {signOutButton}
-      </div>
-    </div>
+    <section class="surface set-section" aria-labelledby="set-account">
+      <SectionHead id="set-account" Icon={IconSync} title={t("account.title")} intro={t("account.intro")} />
+      <div class="stack">{body}</div>
+    </section>
   );
 }
