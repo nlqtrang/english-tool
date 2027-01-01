@@ -15,3 +15,6 @@ export * from "./backup";
 export * from "./auth/config";
 export * from "./auth/wire";
 export * from "./auth/errors";
+export * from "./auth/pkce";
+export * from "./auth/url";
+export * from "./auth/client";
