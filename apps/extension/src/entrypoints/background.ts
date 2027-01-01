@@ -5,6 +5,7 @@ import { forgetOriginalPdfAllow, installPdfRedirect } from "../background/pdf";
 import { registerRouter } from "../background/router";
 import { extensionStore, getGeminiKey, lockStorageToTrustedContexts } from "../background/storage";
 import { SYNC_PULL_ALARM, SYNC_PUSH_ALARM, createSyncService } from "../background/sync";
+import { UPDATE_ALARM, UPDATE_PERIOD_MINUTES, checkForUpdate, refreshAndMaybeCheck } from "../background/update";
 import type { CommandMessage } from "../messages";
 
 export default defineBackground(() => {
@@ -37,6 +38,7 @@ export default defineBackground(() => {
   });
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ENRICH_ALARM) enrich();
+    if (alarm.name === UPDATE_ALARM) void checkForUpdate().catch(() => undefined);
     // Skipped inside while signed out or waiting for re-sign-in.
     if (alarm.name === SYNC_PUSH_ALARM || alarm.name === SYNC_PULL_ALARM) void sync.syncAuto();
   });
@@ -45,6 +47,15 @@ export default defineBackground(() => {
   // sync-push alarm (see router). Like the enrich alarm, the pull alarm is only created when missing.
   void sync.ensurePullAlarm().catch(() => console.error("[english-tool] sync alarm failed"));
   browser.runtime.onStartup.addListener(() => void sync.syncAuto());
+
+  // Update notice: a daily GitHub check (alarm created only when missing). The badge is refreshed
+  // on startup/install so it clears right after the user updates, without waiting a day.
+  void browser.alarms.get(UPDATE_ALARM).then((existing) => {
+    if (!existing) void browser.alarms.create(UPDATE_ALARM, { periodInMinutes: UPDATE_PERIOD_MINUTES });
+  });
+  const updateOnStart = () => void refreshAndMaybeCheck().catch(() => undefined);
+  browser.runtime.onStartup.addListener(updateOnStart);
+  browser.runtime.onInstalled.addListener(updateOnStart);
 
   browser.tabs.onRemoved.addListener((tabId) => void forgetOriginalPdfAllow(tabId));
 

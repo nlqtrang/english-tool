@@ -4,6 +4,7 @@ import { viewerUrl } from "../../background/pdf";
 import type { Settings } from "@english-tool/core";
 import { applyTheme, I18nProvider, localeOf, sharedStrings, useLang, useT } from "@english-tool/ui";
 import { isErrorResponse, send } from "../../messages";
+import { UpdateBanner } from "../../ui/UpdateBanner";
 import { popupStrings } from "./strings";
 
 const PDF_IN_URL = /\.pdf($|[?#])|\/pdf\//i;
@@ -49,6 +50,7 @@ function Popup() {
   return (
     <main class="stack" style={{ width: "300px", padding: "16px" }}>
       <h1 style={{ fontSize: "16px" }}>English Tool</h1>
+      <UpdateBanner />
       <p aria-live="polite">
         {stats ? (
           <>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SETTINGS_KEY, type Settings } from "@english-tool/core";
+import { PRIVACY_URL, SETTINGS_KEY, type Settings } from "@english-tool/core";
 import { applyTheme, I18nProvider, localeOf, sharedStrings, useT } from "@english-tool/ui";
+import { UpdateBanner } from "../../ui/UpdateBanner";
 import { AccountSection } from "./AccountSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { BackupSection } from "./BackupSection";
@@ -23,6 +24,7 @@ function Page({ settings, update }: { settings: Settings | null; update: UpdateS
       <header class="stack">
         <h1>{t("page.title")}</h1>
       </header>
+      <UpdateBanner />
       <AccountSection />
       <GeminiSection />
       {settings ? (
@@ -36,6 +38,12 @@ function Page({ settings, update }: { settings: Settings | null; update: UpdateS
         <p class="muted">{ts("state.loading")}</p>
       )}
       <BackupSection />
+      <footer class="small">
+        {/* Fixed URL from core config. */}
+        <a href={PRIVACY_URL} target="_blank" rel="noreferrer noopener">
+          {ts("common.privacy")}
+        </a>
+      </footer>
     </main>
   );
 }

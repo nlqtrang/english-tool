@@ -31,6 +31,9 @@ export const popupStrings = defineStrings({
     "error.invalid-request": "Yêu cầu không hợp lệ.",
     "error.invalid-file": "File không hợp lệ.",
     "error.internal": "Có lỗi xảy ra. Thử lại sau.",
+    "error.file-too-new": "File được tạo bởi phiên bản mới hơn.",
+    "update.available": "Đã có phiên bản mới v{version}",
+    "update.hint": "Giải nén đè lên thư mục cũ rồi bấm Reload. Đừng gỡ extension.",
   },
   en: {
     "trigger": "Look up (Alt+Shift+L)",
@@ -58,6 +61,9 @@ export const popupStrings = defineStrings({
     "error.invalid-request": "Invalid request.",
     "error.invalid-file": "Invalid file.",
     "error.internal": "Something went wrong. Try again later.",
+    "error.file-too-new": "The file was made by a newer version.",
+    "update.available": "New version v{version} available",
+    "update.hint": "Extract it over your current folder, then click Reload. Don't remove the extension.",
   },
 });
 
