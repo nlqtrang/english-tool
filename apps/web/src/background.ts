@@ -1,4 +1,4 @@
-import { AUTH_WORKER_URL, SYNC_META_KEY, createAuthClient } from "@english-tool/core";
+import { AUTH_WORKER_URL, SYNC_META_KEY, createAuthClient, readSyncMeta } from "@english-tool/core";
 import { afterFirstPaint, completeSignInFromUrl } from "./auth/signin";
 import type { App } from "./state/app";
 import { createSyncRunner, setActiveSyncRunner } from "./sync/runner";
@@ -19,8 +19,11 @@ export function startBackground(app: App): void {
     try {
       const signIn = await completeSignInFromUrl(auth);
       if (signIn === "signed-in") {
-        // The account may differ from the last one: sync as a fresh device (union, remote settings win).
-        await app.kv.remove(SYNC_META_KEY);
+        // A re-sign-in (e.g. after reauth) keeps the merge baseline, so local settings/key
+        // changes still win. Only the cached file id is dropped in case the account changed.
+        // An explicit sign-out already removed the whole meta (fresh device).
+        const meta = await readSyncMeta(app.kv);
+        if (meta.fileId !== null) await app.kv.set(SYNC_META_KEY, { ...meta, fileId: null });
       } else if (signIn === "error") {
         await afterFirstPaint(); // the toast host subscribes in an effect
         showToast("Đăng nhập không thành công");

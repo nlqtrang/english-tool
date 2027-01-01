@@ -132,6 +132,10 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
         gen === generation ? auth.getAccessToken(force) : Promise.reject(new AuthError("signed-out", "Signed out")),
       );
       const before = await settingsFingerprint();
+      // signOut() may have run during the await above; it found no running sync to wait
+      // for, so this sync must not start (its meta write would outlive the sign-out).
+      // From here to `running = run` nothing awaits.
+      if (gen !== generation) return;
       const run = syncOnce({ local, kv: app.kv, drive, now: app.now });
       running = run;
       const result = await run;
