@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { Rating } from "@english-tool/core";
-import { IconCheck, sharedStrings, useLang, useT } from "@english-tool/ui";
+import { IconCheck, localeOf, sharedStrings, useLang, useT } from "@english-tool/ui";
 import { plural } from "./format";
 import { RATINGS } from "./RatingBar";
 import { reviewStrings } from "./strings";
@@ -16,6 +16,7 @@ export function Done({ counts, onBack }: { counts: Record<Rating, number>; onBac
   useRevealKey(onBack, true);
 
   const total = RATINGS.reduce((sum, r) => sum + counts[r.rating], 0);
+  const number = new Intl.NumberFormat(localeOf(lang));
   return (
     <section class="surface surface-raised rv-done state" aria-labelledby="rv-done-title">
       <div class="state-icon" aria-hidden="true">
@@ -31,7 +32,7 @@ export function Done({ counts, onBack }: { counts: Record<Rating, number>; onBac
         <ul class="rv-counts">
           {RATINGS.map(({ rating }) => (
             <li key={rating} class={`rv-count rv-count-${rating}`}>
-              <strong>{counts[rating]}</strong>
+              <strong>{number.format(counts[rating])}</strong>
               <span>{ts(`rating.${rating}`)}</span>
             </li>
           ))}
