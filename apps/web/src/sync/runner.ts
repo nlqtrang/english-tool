@@ -4,6 +4,7 @@ import {
   AuthError,
   SYNC_META_KEY,
   SyncErrorKindSchema,
+  backfillExtras,
   canonicalJson,
   createDriveClient,
   enrichAllPending,
@@ -138,17 +139,7 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     enrichQueued = true;
     void exclusive(async () => {
       enrichQueued = false;
-      try {
-        // One tab at a time; if another tab is enriching, it covers these cards.
-        const { fetchFn, getApiKey } = app.lookupDeps;
-        const result = await tryLock(ENRICH_LOCK, () =>
-          enrichAllPending(app.repoInLock, { fetchFn, getApiKey, now: app.now, lock: app.withWriteLock }),
-        );
-        // Enriched cards are a local change: the debounce below picks them up for sync.
-        if (result.acquired && result.value > 0) app.changed();
-      } catch {
-        // Lookup/storage trouble; the next run retries.
-      }
+      await enrichAndBackfill(app);
     });
   }
 
@@ -391,6 +382,61 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
       }
     },
   };
+}
+
+/** The enrichment run in progress in this tab, and whether another one was asked for meanwhile. */
+let enrichTask: Promise<void> | null = null;
+let enrichAgain = false;
+
+/** One run: pending enrichment, then the extras backfill, under the cross-tab enrich lock. */
+async function enrichAndBackfillOnce(app: App): Promise<void> {
+  const { fetchFn, getApiKey } = app.lookupDeps;
+  const deps = { fetchFn, getApiKey, now: app.now, lock: app.withWriteLock };
+  try {
+    // One tab at a time; if another tab is enriching, it covers these cards.
+    const result = await tryLock(ENRICH_LOCK, async () => {
+      let written = 0;
+      try {
+        written += await enrichAllPending(app.repoInLock, deps);
+      } catch {
+        // Lookup/storage trouble; the next run retries. The backfill still gets its turn.
+      }
+      try {
+        written += await backfillExtras(app.repoInLock, deps);
+      } catch {
+        // Same: the next run retries.
+      }
+      return written;
+    });
+    // Written cards are a local change: the runner's debounce picks them up for sync. Each
+    // write through repoInLock has already refreshed every tab's data.
+    if (result.acquired && result.value > 0) app.changed();
+  } catch {
+    // The lock itself failed; the next run retries.
+  }
+}
+
+/**
+ * Fill pending cards with Gemini, then backfill extras of old cards (both capped per run,
+ * both need a Gemini key, both stop on quota). Runs after each sync and at start; the Add
+ * page calls it after a save. A call while a run is in progress in this tab queues one more
+ * run and returns the in-progress promise. Never rejects.
+ */
+export function enrichAndBackfill(app: App): Promise<void> {
+  if (enrichTask) {
+    enrichAgain = true;
+    return enrichTask;
+  }
+  const task = (async () => {
+    do {
+      enrichAgain = false;
+      await enrichAndBackfillOnce(app);
+    } while (enrichAgain);
+  })().finally(() => {
+    enrichTask = null;
+  });
+  enrichTask = task;
+  return task;
 }
 
 // The runner is created by startBackground(), after the first render; components read it here.

@@ -144,13 +144,19 @@ const GeminiEnvelope = z.object({
 /** A slow Gemini answer falls back instead of leaving the popup loading for minutes. */
 export const GEMINI_TIMEOUT_MS = 12_000;
 
-/** One structured-output request; returns the parsed JSON object. Throws LookupError. */
+/**
+ * One structured-output request. Returns the parsed JSON object, or `null` when Gemini
+ * answered (2xx) without a usable object: content missing (e.g. blocked), not JSON, or not
+ * an object. That answer is definitive for this prompt. Throws LookupError when there is no
+ * answer to judge: network or timeout, HTTP errors (quota, rejected key, 5xx, other), or a
+ * body that could not be read.
+ */
 async function requestJson(
   prompt: string,
   responseSchema: object,
   apiKey: string,
   fetchFn: typeof fetch,
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown> | null> {
   let res: Response;
   try {
     res = await fetchFn(ENDPOINT, {
@@ -171,25 +177,39 @@ async function requestJson(
   if (res.status === 429) throw new LookupError("quota", "Gemini quota exhausted (HTTP 429)");
   if (!res.ok) throw new LookupError("bad-response", `Gemini HTTP ${res.status}`);
 
+  let body: string;
   try {
-    const envelope = GeminiEnvelope.parse(await res.json());
-    const text = envelope.candidates[0]?.content.parts.map((p) => p.text ?? "").join("") ?? "";
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
-    return Object.fromEntries(Object.entries(parsed));
+    body = await res.text();
   } catch {
     throw new LookupError("bad-response", "Gemini returned an unexpected response");
   }
+  try {
+    const envelope = GeminiEnvelope.parse(JSON.parse(body));
+    const text = envelope.candidates[0]?.content.parts.map((p) => p.text ?? "").join("") ?? "";
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    return Object.fromEntries(Object.entries(parsed));
+  } catch {
+    return null;
+  }
+}
+
+/** A new empty extras object each time, so no caller shares (and can mutate) one instance. */
+function emptyExtras(): LookupExtras {
+  return { wordFamily: [], prepositions: [], singleVerbs: [] };
 }
 
 export async function geminiLookup(input: LookupInput, apiKey: string, fetchFn: typeof fetch): Promise<LookupResult> {
-  const { extras: rawExtras, ...rest } = await requestJson(buildPrompt(input), RESPONSE_SCHEMA, apiKey, fetchFn);
+  const raw = await requestJson(buildPrompt(input), RESPONSE_SCHEMA, apiKey, fetchFn);
+  if (raw === null) throw new LookupError("bad-response", "Gemini returned an unexpected response");
+  const { extras: rawExtras, ...rest } = raw;
   const base = LookupResultSchema.safeParse({ ...rest, source: "gemini" });
   if (!base.success) throw new LookupError("bad-response", "Gemini returned an unexpected response");
   // extras are validated on their own: a missing or bad block is dropped, never fails the lookup.
   const extras = LookupExtrasSchema.safeParse(rawExtras);
   if (!extras.success) return base.data;
-  return { ...base.data, extras: normalizeExtras(extras.data, base.data.kind, base.data.partOfSpeech) };
+  const normalized = normalizeExtras(extras.data, base.data.kind, base.data.partOfSpeech);
+  return { ...base.data, extras: normalized === EMPTY_EXTRAS ? emptyExtras() : normalized };
 }
 
 export interface ExtrasInput {
@@ -211,13 +231,27 @@ function buildExtrasPrompt(input: ExtrasInput): string {
   ].join("\n");
 }
 
-/** The small backfill call: extras only, for an existing card. Throws LookupError like geminiLookup. */
-export async function geminiExtras(input: ExtrasInput, apiKey: string, fetchFn: typeof fetch): Promise<LookupExtras> {
-  if (input.kind === "sentence") return EMPTY_EXTRAS;
+/**
+ * Result of the extras call. `bad-answer`: Gemini answered (2xx) but the answer has no usable
+ * extras (content missing or blocked, not JSON, or failing validation). Asking again with the
+ * same input is not expected to help, so the caller may record it as "fetched, none".
+ */
+export type ExtrasAnswer = { ok: true; extras: LookupExtras } | { ok: false; reason: "bad-answer" };
+
+/**
+ * The small backfill call: extras only, for an existing card. Throws LookupError when there
+ * is no answer to judge (offline, quota, invalid-key, or bad-response for HTTP errors such
+ * as 5xx and unreadable bodies); those are worth retrying later.
+ */
+export async function geminiExtras(input: ExtrasInput, apiKey: string, fetchFn: typeof fetch): Promise<ExtrasAnswer> {
+  if (input.kind === "sentence") return { ok: true, extras: emptyExtras() };
   const raw = await requestJson(buildExtrasPrompt(input), EXTRAS_SCHEMA, apiKey, fetchFn);
   const extras = LookupExtrasSchema.safeParse(raw);
-  if (!extras.success) throw new LookupError("bad-response", "Gemini returned unexpected extras");
+  if (raw === null || !extras.success) return { ok: false, reason: "bad-answer" };
   // A phrase that is not a phrasal verb comes back with empty singleVerbs, so the phrase case is a plain copy.
-  if (input.kind === "word") return normalizeExtras(extras.data, "word", null);
-  return { wordFamily: [], prepositions: [], singleVerbs: extras.data.singleVerbs };
+  if (input.kind === "word") {
+    const normalized = normalizeExtras(extras.data, "word", null);
+    return { ok: true, extras: normalized === EMPTY_EXTRAS ? emptyExtras() : normalized };
+  }
+  return { ok: true, extras: { wordFamily: [], prepositions: [], singleVerbs: extras.data.singleVerbs } };
 }
