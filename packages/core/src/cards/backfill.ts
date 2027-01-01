@@ -1,3 +1,4 @@
+import { emptyExtras } from "../lookup/extras";
 import { geminiExtras } from "../lookup/gemini";
 import { canonicalJson } from "../sync/canonical";
 import type { Card, LookupExtras } from "../types";
@@ -6,11 +7,8 @@ import type { CardRepository } from "./repository";
 
 const MAX_PER_RUN = 10;
 
-/**
- * Same shape as EnrichDeps. `now` is accepted for symmetry but not used: a backfill write
- * keeps the card's `updatedAt` (see backfillExtras).
- */
-export type BackfillDeps = EnrichDeps;
+/** EnrichDeps without `now`: a backfill write keeps the card's `updatedAt` (see backfillExtras). */
+export type BackfillDeps = Omit<EnrichDeps, "now">;
 
 // Only guards overlapping runs in one JS context; a fresh service worker or tab starts at false.
 let running = false;
@@ -59,8 +57,8 @@ export async function backfillExtras(repo: CardRepository, deps: BackfillDeps): 
           apiKey,
           deps.fetchFn,
         );
-        // A definitive answer without usable extras: record "fetched, none" (a fresh object).
-        extras = answer.ok ? answer.extras : { wordFamily: [], prepositions: [], singleVerbs: [] };
+        // A definitive answer without usable extras: record "fetched, none".
+        extras = answer.ok ? answer.extras : emptyExtras();
       } catch {
         break; // no answer to judge (quota, key, offline, HTTP error): the next run retries
       }

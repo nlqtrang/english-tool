@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LookupExtrasSchema, LookupResultSchema } from "../schemas";
 import type { EntryKind, LookupExtras, LookupResult } from "../types";
 import { LookupError } from "./errors";
-import { EMPTY_EXTRAS, normalizeExtras } from "./extras";
+import { emptyExtras, normalizeExtras } from "./extras";
 
 /** `-latest` alias: always the newest Flash-Lite (Google gives 2 weeks' notice before swapping). */
 export const GEMINI_MODEL = "gemini-flash-lite-latest";
@@ -194,11 +194,6 @@ async function requestJson(
   }
 }
 
-/** A new empty extras object each time, so no caller shares (and can mutate) one instance. */
-function emptyExtras(): LookupExtras {
-  return { wordFamily: [], prepositions: [], singleVerbs: [] };
-}
-
 export async function geminiLookup(input: LookupInput, apiKey: string, fetchFn: typeof fetch): Promise<LookupResult> {
   const raw = await requestJson(buildPrompt(input), RESPONSE_SCHEMA, apiKey, fetchFn);
   if (raw === null) throw new LookupError("bad-response", "Gemini returned an unexpected response");
@@ -208,8 +203,7 @@ export async function geminiLookup(input: LookupInput, apiKey: string, fetchFn: 
   // extras are validated on their own: a missing or bad block is dropped, never fails the lookup.
   const extras = LookupExtrasSchema.safeParse(rawExtras);
   if (!extras.success) return base.data;
-  const normalized = normalizeExtras(extras.data, base.data.kind, base.data.partOfSpeech);
-  return { ...base.data, extras: normalized === EMPTY_EXTRAS ? emptyExtras() : normalized };
+  return { ...base.data, extras: normalizeExtras(extras.data, base.data.kind, base.data.partOfSpeech) };
 }
 
 export interface ExtrasInput {
@@ -249,9 +243,6 @@ export async function geminiExtras(input: ExtrasInput, apiKey: string, fetchFn: 
   const extras = LookupExtrasSchema.safeParse(raw);
   if (raw === null || !extras.success) return { ok: false, reason: "bad-answer" };
   // A phrase that is not a phrasal verb comes back with empty singleVerbs, so the phrase case is a plain copy.
-  if (input.kind === "word") {
-    const normalized = normalizeExtras(extras.data, "word", null);
-    return { ok: true, extras: normalized === EMPTY_EXTRAS ? emptyExtras() : normalized };
-  }
+  if (input.kind === "word") return { ok: true, extras: normalizeExtras(extras.data, "word", null) };
   return { ok: true, extras: { wordFamily: [], prepositions: [], singleVerbs: extras.data.singleVerbs } };
 }
