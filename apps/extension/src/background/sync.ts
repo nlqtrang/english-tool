@@ -96,7 +96,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       if (gen !== generation) return;
       if (!result.ok) {
         // reauth / signed-out: autoAllowed() now blocks automatic syncs. offline /
-        // drive-error / bad-file: the next change, pull alarm or manual sync retries.
+        // drive-error / bad-file / too-new: the next change, pull alarm or manual sync retries.
         console.error(`[english-tool] sync failed: ${result.error}`);
         return;
       }

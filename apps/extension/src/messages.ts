@@ -65,6 +65,7 @@ export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("sign-in") }),
   z.object({ type: z.literal("sign-out") }),
   z.object({ type: z.literal("sync-now") }),
+  z.object({ type: z.literal("update-status") }),
 ]);
 
 /** Requests that change settings, secrets or the whole collection: never accepted from a content script. */
@@ -85,6 +86,7 @@ export const PRIVILEGED_TYPES: ReadonlySet<Request["type"]> = new Set([
   "sign-in",
   "sign-out",
   "sync-now",
+  "update-status",
 ]);
 
 /**
@@ -124,10 +126,11 @@ interface ResponseMap {
   "sign-in": AuthStatus;
   "sign-out": AuthStatus;
   "sync-now": AuthStatus;
+  "update-status": { latestVersion: string | null; available: boolean };
 }
 
 export interface ErrorResponse {
-  error: LookupErrorKind | "invalid-request" | "invalid-file" | "internal";
+  error: LookupErrorKind | "invalid-request" | "invalid-file" | "file-too-new" | "internal";
 }
 
 export type ResponseOf<R extends Request> = ResponseMap[R["type"]] | ErrorResponse;

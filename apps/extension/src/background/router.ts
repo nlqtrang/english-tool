@@ -1,4 +1,5 @@
 import {
+  BackupTooNewError,
   applyLookupLapse,
   createSet,
   deleteSet,
@@ -28,6 +29,7 @@ import type { Lock } from "./lock";
 import { allowOriginalPdf } from "./pdf";
 import { getGeminiKey, setGeminiKey } from "./storage";
 import type { SyncService } from "./sync";
+import { getUpdateStatus } from "./update";
 import { getPopupSize, setPopupSize } from "./ui-prefs";
 
 export interface RouterDeps {
@@ -153,7 +155,8 @@ async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<u
     case "import":
       try {
         return await lock(() => importBackup(repo, req.json, now));
-      } catch {
+      } catch (e) {
+        if (e instanceof BackupTooNewError) return { error: "file-too-new" } satisfies ErrorResponse;
         return { error: "invalid-file" } satisfies ErrorResponse;
       }
     case "stats": {
@@ -177,6 +180,8 @@ async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<u
       return deps.sync.signOut();
     case "sync-now":
       return deps.sync.syncNow();
+    case "update-status":
+      return getUpdateStatus();
   }
 }
 

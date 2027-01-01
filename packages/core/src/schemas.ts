@@ -114,6 +114,10 @@ export const SettingsSchema: z.ZodType<Settings> = z.object({
   theme: ThemeSettingSchema.default("system"),
 });
 
+/** The newest backup file `version` this build can read. */
+// Bump together with the `version: z.literal(1)` schema and the written `version: 1` literals (sync.ts, backup.ts).
+export const SUPPORTED_BACKUP_VERSION = 1;
+
 export const BackupFileSchema = z.object({
   version: z.literal(1),
   exportedAt: z.number(),

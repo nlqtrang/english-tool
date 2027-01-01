@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { DRIVE_FILE_NAME } from "../auth/config";
 import { isAuthError } from "../auth/errors";
 import type { KeyValueStore } from "../kv";
@@ -8,6 +9,7 @@ import { mergeSnapshots } from "./merge";
 import {
   EMPTY_SNAPSHOT,
   EMPTY_SYNC_META,
+  SUPPORTED_SYNC_VERSION,
   SYNC_META_KEY,
   SyncFileSchema,
   SyncMetaSchema,
@@ -42,6 +44,16 @@ class BadFileError extends Error {
   }
 }
 
+/** The Drive file was written by a newer build than this one can read. */
+class TooNewFileError extends Error {
+  constructor() {
+    super("Drive sync file was saved by a newer version");
+    this.name = "TooNewFileError";
+  }
+}
+
+const VersionHeadSchema = z.object({ version: z.number().int() }).passthrough();
+
 export async function readSyncMeta(kv: KeyValueStore): Promise<SyncMeta> {
   const parsed = SyncMetaSchema.safeParse(await kv.get<unknown>(SYNC_META_KEY));
   return parsed.success ? parsed.data : { ...EMPTY_SYNC_META };
@@ -63,7 +75,7 @@ function snapshotOf(file: SyncFile): SyncSnapshot {
  * Locate and download the sync file; null when there is none. `find` runs every time
  * because it is the only call that returns the file's `version` (needed to detect a
  * concurrent write). The cached id covers a Drive listing that lags behind a fresh create.
- * Throws BadFileError when the content is not a valid sync file.
+ * Throws TooNewFileError when `version` is newer than supported, BadFileError when the content is not a valid sync file.
  */
 async function pull(drive: DriveClient, cachedId: string | null): Promise<Remote | null> {
   const found = await drive.find(DRIVE_FILE_NAME);
@@ -76,6 +88,8 @@ async function pull(drive: DriveClient, cachedId: string | null): Promise<Remote
     if (isDriveError(e) && e.kind === "not-found") return null;
     throw e;
   }
+  const head = VersionHeadSchema.safeParse(raw);
+  if (head.success && head.data.version > SUPPORTED_SYNC_VERSION) throw new TooNewFileError();
   const parsed = SyncFileSchema.safeParse(raw);
   if (!parsed.success) throw new BadFileError();
   return { id: ref.id, version: ref.version, snapshot: snapshotOf(parsed.data) };
@@ -146,6 +160,7 @@ async function run(deps: SyncDeps, state: MetaState): Promise<{ cardsChanged: nu
 
 function classify(e: unknown): SyncErrorKind {
   if (e instanceof BadFileError) return "bad-file";
+  if (e instanceof TooNewFileError) return "too-new";
   if (isAuthError(e)) {
     if (e.kind === "signed-out" || e.kind === "reauth" || e.kind === "offline") return e.kind;
     return "drive-error";

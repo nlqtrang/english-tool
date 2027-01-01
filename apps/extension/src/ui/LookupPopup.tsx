@@ -33,6 +33,7 @@ const ERROR_KEY: Record<ErrorResponse["error"], PopupKey> = {
   "bad-response": "error.bad-response",
   "invalid-request": "error.invalid-request",
   "invalid-file": "error.invalid-file",
+  "file-too-new": "error.file-too-new",
   internal: "error.internal",
 };
 

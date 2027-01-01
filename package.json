@@ -10,7 +10,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "build": "pnpm -r build",
-    "look": "node --experimental-strip-types tools/look.ts"
+    "look": "node --experimental-strip-types tools/look.ts",
+    "release": "node --experimental-strip-types tools/release.ts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

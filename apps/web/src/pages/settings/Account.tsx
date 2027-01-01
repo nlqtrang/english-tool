@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { SyncErrorKind } from "@english-tool/core";
+import { PRIVACY_URL, type SyncErrorKind } from "@english-tool/core";
 import { IconAlert, IconCheck, IconSync, relativeTime, sharedStrings, useLang, useT } from "@english-tool/ui";
 import { startSignIn, useSignInPhase } from "../../auth/signin";
 import { getSyncRunner, useNow, useSyncStatus } from "../../sync/runner";
@@ -19,13 +19,14 @@ export const ACCOUNT_KEYS = {
   signOut: { keys: ["o", "O"], label: "Shift+O", shift: true },
 } as const;
 
-type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile";
+type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile" | "sync.tooNewWeb";
 const ERROR_KEY: Record<SyncErrorKind, SyncErrorKey> = {
   "signed-out": "sync.signedOut",
   reauth: "sync.reauth",
   offline: "sync.offline",
   "drive-error": "sync.driveError",
   "bad-file": "sync.badFile",
+  "too-new": "sync.tooNewWeb",
 };
 
 function Pending({ text }: { text: string }) {
@@ -183,6 +184,9 @@ export function Account() {
     <section class="surface set-section" aria-labelledby="set-account">
       <SectionHead id="set-account" Icon={IconSync} title={t("account.title")} intro={t("account.intro")} />
       <div class="stack">{body}</div>
+      <a class="set-link" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+        {ts("common.privacy")}
+      </a>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import {
+  BackupTooNewError,
   exportBackup,
   geminiLookup,
   importBackup,
@@ -299,11 +300,12 @@ function AppearanceSection({ settings }: { settings: SettingsValue }) {
   );
 }
 
-type BackupMessage = { tone: "ok"; cards: number; sets: number } | { tone: "error" };
+type BackupMessage = { tone: "ok"; cards: number; sets: number } | { tone: "error"; tooNew: boolean };
 
 function BackupSection() {
   const app = useApp();
   const t = useT(settingsStrings);
+  const ts = useT(sharedStrings);
   const [message, setMessage] = useState<BackupMessage | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -330,8 +332,8 @@ function BackupSection() {
       app.changed();
       setMessage({ tone: "ok", ...counts });
       showToast(t("backup.importedToast"), "ok");
-    } catch {
-      setMessage({ tone: "error" });
+    } catch (e) {
+      setMessage({ tone: "error", tooNew: e instanceof BackupTooNewError });
     }
   };
 
@@ -363,7 +365,13 @@ function BackupSection() {
       {message ? (
         <div class={`notice notice-${message.tone}`} role="status">
           {message.tone === "ok" ? <IconCheck /> : <IconAlert />}
-          <p>{message.tone === "ok" ? t("backup.imported", { cards: message.cards, sets: message.sets }) : t("backup.invalid")}</p>
+          <p>
+            {message.tone === "ok"
+              ? t("backup.imported", { cards: message.cards, sets: message.sets })
+              : message.tooNew
+                ? ts("backup.tooNewWeb")
+                : t("backup.invalid")}
+          </p>
         </div>
       ) : null}
     </section>

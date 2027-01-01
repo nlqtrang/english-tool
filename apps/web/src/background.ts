@@ -20,7 +20,8 @@ async function currentLang(app: App): Promise<Lang> {
 export function startBackground(app: App): void {
   const auth = createAuthClient({
     fetchFn: fetch.bind(globalThis),
-    workerUrl: AUTH_WORKER_URL,
+    // Local dev talks to `wrangler dev`; production builds use the deployed Worker.
+    workerUrl: import.meta.env.DEV ? "http://localhost:8787" : AUTH_WORKER_URL,
     store: app.kv,
     now: app.now,
   });
