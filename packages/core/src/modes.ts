@@ -9,6 +9,9 @@ export type FieldId =
   | "contextMeaningVi"
   | "definitionEn"
   | "contextSentence"
+  | "prepositions"
+  | "wordFamily"
+  | "singleVerbs"
   | "senses"
   | "examples";
 
@@ -31,6 +34,10 @@ const FULL_LOOKUP: FieldId[] = [
   "definitionEn",
   "contextSentence",
   "contextMeaningVi",
+  // Plan 3 spec 5.4: after meaning/definition/context, before synonyms.
+  "prepositions",
+  "wordFamily",
+  "singleVerbs",
   "senses",
   "examples",
 ];

@@ -6,7 +6,13 @@ const CARDS = "cards:v1";
 const SETS = "sets:v1";
 const SETTINGS = "settings:v1";
 
-export const DEFAULT_SETTINGS: Settings = { displayMode: "full", lookupTrigger: "auto", activeSetId: null };
+export const DEFAULT_SETTINGS: Settings = {
+  displayMode: "full",
+  lookupTrigger: "auto",
+  activeSetId: null,
+  language: "vi",
+  theme: "system",
+};
 
 export interface CardRepository {
   all(): Promise<Card[]>;

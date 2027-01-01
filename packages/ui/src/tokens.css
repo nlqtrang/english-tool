@@ -1,0 +1,106 @@
+/* Design tokens shared by the web app and every extension surface.
+   A theme is chosen by `data-theme="light" | "dark"` on the themed element (set by
+   `applyTheme`): the document root in pages, an element inside the shadow root for the
+   lookup popup. Values here are placeholders until the design-system task sets them. */
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Colour */
+  --bg: #f7f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f1f5;
+  --text: #1c1c28;
+  --muted: #6a6a7c;
+  --border: #dcdce6;
+  --accent: #3b5bdb;
+  --accent-text: #ffffff;
+  --accent-soft: #e7ecfd;
+  --focus: #3b5bdb;
+  --danger: #c92a2a;
+  --danger-soft: #fdecec;
+  --ok: #2b8a3e;
+  --ok-soft: #e6f4ea;
+  --warn: #8a5a00;
+  --warn-soft: #fff4df;
+  --reg-common: #2b8a3e;
+  --reg-common-soft: #e6f4ea;
+  --reg-formal: #3b5bdb;
+  --reg-formal-soft: #e7ecfd;
+  --reg-academic: #862e9c;
+  --reg-academic-soft: #f5e8f8;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.08);
+  --shadow: 0 4px 12px rgb(15 23 42 / 0.1);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.18);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #15151d;
+  --surface: #1e1e2a;
+  --surface-2: #272736;
+  --text: #ececf4;
+  --muted: #9c9cb0;
+  --border: #34344a;
+  --accent: #7c96ff;
+  --accent-text: #10101a;
+  --accent-soft: #252c4a;
+  --focus: #7c96ff;
+  --danger: #ff8787;
+  --danger-soft: #3a1f24;
+  --ok: #69db7c;
+  --ok-soft: #1d3324;
+  --warn: #f3cf86;
+  --warn-soft: #3a2e14;
+  --reg-common: #69db7c;
+  --reg-common-soft: #1d3324;
+  --reg-formal: #7c96ff;
+  --reg-formal-soft: #252c4a;
+  --reg-academic: #e599f7;
+  --reg-academic-soft: #352340;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+/* Theme-independent tokens. */
+[data-theme] {
+  /* Type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Sizing */
+  --tap: 44px;
+
+  /* Motion */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 400ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+}

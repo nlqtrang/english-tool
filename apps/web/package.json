@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@english-tool/core": "workspace:*",
+    "@english-tool/ui": "workspace:*",
     "preact": "11.3.0",
     "zod": "4.6.7"
   },

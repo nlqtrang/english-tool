@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { Card, CardSet, LookupResult, Settings } from "./types";
+import type { Card, CardSet, LookupExtras, LookupResult, Settings } from "./types";
 
 export const RegisterSchema = z.enum(["common", "formal", "academic", "unclassified"]);
 export const EntryKindSchema = z.enum(["word", "phrase", "sentence"]);
 
-const SynonymSchema = z.object({
+export const SynonymSchema = z.object({
   text: z.string(),
   register: RegisterSchema,
   meaningVi: z.string(),
@@ -21,6 +21,24 @@ const SenseGroupSchema = z.object({
 
 const ExampleSchema = z.object({ text: z.string(), register: RegisterSchema });
 
+export const WordFamilyItemSchema = z.object({
+  word: z.string(),
+  partOfSpeech: z.string(),
+  meaningVi: z.string(),
+});
+
+export const PrepositionPatternSchema = z.object({
+  pattern: z.string(),
+  meaningVi: z.string(),
+  example: z.string(),
+});
+
+export const LookupExtrasSchema: z.ZodType<LookupExtras> = z.object({
+  wordFamily: z.array(WordFamilyItemSchema),
+  prepositions: z.array(PrepositionPatternSchema),
+  singleVerbs: z.array(SynonymSchema),
+});
+
 export const LookupResultSchema: z.ZodType<LookupResult> = z.object({
   kind: EntryKindSchema,
   headword: z.string().min(1),
@@ -35,6 +53,7 @@ export const LookupResultSchema: z.ZodType<LookupResult> = z.object({
   contextDefinitionEn: z.string(),
   senses: z.array(SenseGroupSchema),
   examples: z.array(ExampleSchema),
+  extras: LookupExtrasSchema.optional(),
   source: z.enum(["gemini", "fallback"]),
 });
 
@@ -83,10 +102,16 @@ export const CardSetSchema: z.ZodType<CardSet> = z.object({
   deletedAt: z.number().nullable(),
 });
 
+export const LangSchema = z.enum(["vi", "en"]);
+export const ThemeSettingSchema = z.enum(["system", "light", "dark"]);
+
+/** `language` and `theme` default when missing, so settings written before Plan 3 still parse. */
 export const SettingsSchema: z.ZodType<Settings> = z.object({
   displayMode: z.enum(["full", "compact"]),
   lookupTrigger: z.enum(["auto", "shortcut"]),
   activeSetId: z.string().nullable(),
+  language: LangSchema.default("vi"),
+  theme: ThemeSettingSchema.default("system"),
 });
 
 export const BackupFileSchema = z.object({

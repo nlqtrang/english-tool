@@ -222,6 +222,9 @@ importers:
       '@english-tool/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@english-tool/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
@@ -253,6 +256,9 @@ importers:
       '@english-tool/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@english-tool/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       preact:
         specifier: 11.3.0
         version: 11.3.0
@@ -278,6 +284,15 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/ui:
+    dependencies:
+      '@english-tool/core':
+        specifier: workspace:*
+        version: link:../core
+      preact:
+        specifier: 11.3.0
+        version: 11.3.0
 
 packages:
 
