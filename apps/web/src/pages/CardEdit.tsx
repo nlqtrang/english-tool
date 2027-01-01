@@ -69,10 +69,18 @@ export function CardEdit({ id }: { id: string }) {
   const card = data.cards.find((c) => c.id === id && c.deletedAt === null) ?? null;
   const [form, setForm] = useState<Form | null>(null);
   const [formFor, setFormFor] = useState<string | null>(null);
+  // The data the form was seeded from. Save diffs against it, not the live card, so a field
+  // a sync changed meanwhile is not written back with its old value.
+  const [seed, setSeed] = useState<LookupResult | null>(null);
+
+  const reseed = (d: LookupResult) => {
+    setSeed(d);
+    setForm(toForm(d));
+  };
 
   useEffect(() => {
     if (card?.data && formFor !== card.id) {
-      setForm(toForm(card.data));
+      reseed(card.data);
       setFormFor(card.id);
     }
   }, [card, formFor]);
@@ -88,14 +96,15 @@ export function CardEdit({ id }: { id: string }) {
   };
 
   const save = async () => {
-    if (!card?.data || !form || card.status === "pending") return;
-    const patch = buildPatch(card.data, form);
+    if (!card?.data || !form || !seed || card.status === "pending") return;
+    const patch = buildPatch(seed, form);
     if (Object.keys(patch).length === 0) {
       showToast("Không có thay đổi");
       return;
     }
     try {
-      await updateCardData(app.repo, card.id, patch, app.now());
+      const updated = await updateCardData(app.repo, card.id, patch, app.now());
+      if (updated.data) reseed(updated.data);
       app.changed();
       showToast("Đã lưu ✓");
     } catch (e) {
