@@ -98,13 +98,13 @@ apps/extension/
 **Interfaces:**
 - Produces: root scripts `pnpm typecheck` (`pnpm -r typecheck`), `pnpm lint`, `pnpm build` (`pnpm -r build`), `pnpm look <url> <out.png>`; package names `@english-tool/core`, `@english-tool/extension`.
 
-- [ ] **Step 1:** Create workspace: `pnpm-workspace.yaml` lists `packages/*`, `apps/*`. `tsconfig.base.json`: `strict: true`, `noUncheckedIndexedAccess: true`, `module: "ESNext"`, `moduleResolution: "Bundler"`, `target: "ES2022"`, `jsx: "react-jsx"`, `jsxImportSource: "preact"`.
-- [ ] **Step 2:** `packages/core` exports from `src/index.ts`; scripts `typecheck: tsc --noEmit`. Consumed by the extension via `"@english-tool/core": "workspace:*"` (source import, no build step).
-- [ ] **Step 3:** Scaffold `apps/extension` with WXT (`srcDir: "src"`, Preact via `@preact/preset-vite` in `vite` config). In `wxt.config.ts` set manifest `name: "English Tool"`, `permissions: ["storage", "alarms", "declarativeNetRequest"]`, and a placeholder comment for the fixed `key` (added in Plan 2 when OAuth arrives). Scripts: `dev`, `build`, `zip`, `typecheck` (`wxt prepare && tsc --noEmit`).
-- [ ] **Step 4:** ESLint flat config with `typescript-eslint` recommended + `no-restricted-properties` banning `innerHTML`/`outerHTML` assignment and `insertAdjacentHTML`.
-- [ ] **Step 5:** `tools/look.ts` — `pnpm look <url> <out.png> [--mobile]`: `chromium.launchPersistentContext(tmpDir, { channel: "chromium", args: ["--disable-extensions-except=<ext>", "--load-extension=<ext>"] })` with `<ext> = apps/extension/.output/chrome-mv3`; opens the URL, waits for network idle, optional `--select "<text>"` that selects the first occurrence of the text and dispatches `mouseup`, waits 2 s, screenshots full page. Run with `node --experimental-strip-types` or `tsx` (pick whichever needs no extra dependency: `node --experimental-strip-types` on Node ≥ 22, else add a `.mjs` file instead).
-- [ ] **Step 6: Verify** — `pnpm install && pnpm typecheck && pnpm lint && pnpm build` all exit 0; `pnpm look https://example.com shots/t1.png` writes a PNG; open it with the Read tool and confirm the page rendered.
-- [ ] **Step 7: Commit** — `chore: scaffold pnpm monorepo, WXT extension, screenshot tool`.
+- [x] **Step 1:** Create workspace: `pnpm-workspace.yaml` lists `packages/*`, `apps/*`. `tsconfig.base.json`: `strict: true`, `noUncheckedIndexedAccess: true`, `module: "ESNext"`, `moduleResolution: "Bundler"`, `target: "ES2022"`, `jsx: "react-jsx"`, `jsxImportSource: "preact"`.
+- [x] **Step 2:** `packages/core` exports from `src/index.ts`; scripts `typecheck: tsc --noEmit`. Consumed by the extension via `"@english-tool/core": "workspace:*"` (source import, no build step).
+- [x] **Step 3:** Scaffold `apps/extension` with WXT (`srcDir: "src"`, Preact via `@preact/preset-vite` in `vite` config). In `wxt.config.ts` set manifest `name: "English Tool"`, `permissions: ["storage", "alarms", "declarativeNetRequest"]`, and a placeholder comment for the fixed `key` (added in Plan 2 when OAuth arrives). Scripts: `dev`, `build`, `zip`, `typecheck` (`wxt prepare && tsc --noEmit`).
+- [x] **Step 4:** ESLint flat config with `typescript-eslint` recommended + `no-restricted-properties` banning `innerHTML`/`outerHTML` assignment and `insertAdjacentHTML`.
+- [x] **Step 5:** `tools/look.ts` — `pnpm look <url> <out.png> [--mobile]`: `chromium.launchPersistentContext(tmpDir, { channel: "chromium", args: ["--disable-extensions-except=<ext>", "--load-extension=<ext>"] })` with `<ext> = apps/extension/.output/chrome-mv3`; opens the URL, waits for network idle, optional `--select "<text>"` that selects the first occurrence of the text and dispatches `mouseup`, waits 2 s, screenshots full page. Run with `node --experimental-strip-types` or `tsx` (pick whichever needs no extra dependency: `node --experimental-strip-types` on Node ≥ 22, else add a `.mjs` file instead).
+- [x] **Step 6: Verify** — `pnpm install && pnpm typecheck && pnpm lint && pnpm build` all exit 0; `pnpm look https://example.com shots/t1.png` writes a PNG; open it with the Read tool and confirm the page rendered.
+- [x] **Step 7: Commit** — `chore: scaffold pnpm monorepo, WXT extension, screenshot tool`.
 
 ---
 
@@ -162,9 +162,9 @@ export const LookupResultSchema: z.ZodType<LookupResult>
 export const BackupFileSchema   // { version: 1, exportedAt: number, cards: Card[], sets: CardSet[], settings: Settings }
 ```
 
-- [ ] **Step 1:** Install `zod`, `ts-fsrs` in core. Write the files above. Conversion between `ScheduleState` and ts-fsrs `Card` lives in Task 4.
-- [ ] **Step 2: Verify** — `pnpm typecheck && pnpm lint` exit 0.
-- [ ] **Step 3: Commit** — `feat(core): domain types, schemas, text helpers, kv store`.
+- [x] **Step 1:** Install `zod`, `ts-fsrs` in core. Write the files above. Conversion between `ScheduleState` and ts-fsrs `Card` lives in Task 4.
+- [x] **Step 2: Verify** — `pnpm typecheck && pnpm lint` exit 0.
+- [x] **Step 3: Commit** — `feat(core): domain types, schemas, text helpers, kv store`.
 
 ---
 
@@ -181,14 +181,14 @@ export interface ModeConfig { id: DisplayMode; lookup: FieldId[]; front: Record<
 export const MODES: Record<DisplayMode, ModeConfig>;
 ```
 
-- [ ] **Step 1:** Fill `MODES` exactly from spec 5.3:
+- [x] **Step 1:** Fill `MODES` exactly from spec 5.3:
   - `full.lookup` = `headword, partOfSpeech, ipa, register, meaningVi, definitionEn, contextSentence, contextMeaningVi, senses, examples`
   - `compact.lookup` = `headword, meaningVi`
   - both modes: `front.recognition` = `headword, partOfSpeech, ipa`; `front.production` = `contextMeaningVi, partOfSpeech`
   - `full.back.recognition` = full lookup list; `full.back.production` = `headword, partOfSpeech, ipa` + full lookup list (no duplicates)
   - `compact.back.recognition` = `contextMeaningVi, contextSentence`; `compact.back.production` = `headword, partOfSpeech, ipa, contextSentence`
-- [ ] **Step 2: Verify** — `pnpm typecheck` exit 0.
-- [ ] **Step 3: Commit** — `feat(core): display mode field config`.
+- [x] **Step 2: Verify** — `pnpm typecheck` exit 0.
+- [x] **Step 3: Commit** — `feat(core): display mode field config`.
 
 ---
 
@@ -205,9 +205,9 @@ export function isDue(state: ScheduleState, now: number): boolean
 export function hasBeenReviewed(state: ScheduleState): boolean   // reps > 0
 ```
 
-- [ ] **Step 1:** Wrap `ts-fsrs` (`fsrs()` with default params, `createEmptyCard`, `repeat`/`next`). Map ratings to `Rating.Again/Hard/Good/Easy`. Store dates as epoch ms in the returned object so it is JSON-safe; convert at the boundary.
-- [ ] **Step 2: Verify** — `pnpm typecheck` exit 0.
-- [ ] **Step 3: Commit** — `feat(core): FSRS scheduling wrapper`.
+- [x] **Step 1:** Wrap `ts-fsrs` (`fsrs()` with default params, `createEmptyCard`, `repeat`/`next`). Map ratings to `Rating.Again/Hard/Good/Easy`. Store dates as epoch ms in the returned object so it is JSON-safe; convert at the boundary.
+- [x] **Step 2: Verify** — `pnpm typecheck` exit 0.
+- [x] **Step 3: Commit** — `feat(core): FSRS scheduling wrapper`.
 
 ---
 
@@ -231,7 +231,7 @@ export function lookup(input: { text: string; context: string }, deps: LookupDep
 export function cacheKey(text: string, context: string): string   // normalizeText(text).toLowerCase() + "|" + djb2(normalizeText(context))
 ```
 
-- [ ] **Step 1: Gemini client.** `POST https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, header `x-goog-api-key`, body with `generationConfig: { responseMimeType: "application/json", responseSchema }` (schema mirrors `LookupResult` minus `source`). Parse with `LookupResultSchema` (inject `source: "gemini"`). Status mapping: 400/401/403 → `invalid-key`, 429 → `quota`, `TypeError` from fetch → `offline`, schema failure → `bad-response`. Never include the key in error messages.
+- [x] **Step 1: Gemini client.** `POST https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, header `x-goog-api-key`, body with `generationConfig: { responseMimeType: "application/json", responseSchema }` (schema mirrors `LookupResult` minus `source`). Parse with `LookupResultSchema` (inject `source: "gemini"`). Status mapping: 400/401/403 → `invalid-key`, 429 → `quota`, `TypeError` from fetch → `offline`, schema failure → `bad-response`. Never include the key in error messages.
   Prompt (exact copy, English):
   ```
   You are an English–Vietnamese vocabulary assistant for a Vietnamese learner.
@@ -248,10 +248,10 @@ export function cacheKey(text: string, context: string): string   // normalizeTe
   - examples: 2 short example sentences with different registers.
   - ipa: IPA for words, null otherwise. partOfSpeech: e.g. "verb", null for sentences. audioUrl: null.
   ```
-- [ ] **Step 2: Fallback.** Vietnamese via `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=<text>` (join the translated segments). For `kind === "word"` also `https://api.dictionaryapi.dev/api/v2/entries/en/<word>` → first definition, first phonetic text, first non-empty audio URL, part of speech. Result: `register: "unclassified"`, `senses: []`, `examples: []`, `contextSenseKey: ""`, `contextMeaningVi = meaningVi`, `source: "fallback"`. Validate both responses with zod; on failure of both → throw `offline`/`bad-response`.
-- [ ] **Step 3: Orchestrator.** Cache hit → return. Key present → Gemini; on `quota`/`offline`/`bad-response`/`invalid-key` → fallback. No key → fallback. Cache only `source: "gemini"` results (fallback results must be upgraded later). Cache holds at most 500 entries (store an insertion-ordered key list; drop oldest).
-- [ ] **Step 4: Verify** — `pnpm typecheck && pnpm lint` exit 0. Then a throwaway script (not committed) `node --experimental-strip-types scratch-lookup.ts` calling `lookup` with a real key from the env var `GEMINI_API_KEY` for `establishes` in "The study establishes a clear link between sleep and memory." → prints a result whose `headword` is `establish`, `contextSenseKey` relates to "prove/show", every synonym has a `register`. Run it again with an invalid key → prints a `source: "fallback"` result. Delete the script.
-- [ ] **Step 5: Commit** — `feat(core): Gemini lookup with fallback and cache`.
+- [x] **Step 2: Fallback.** Vietnamese via `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=<text>` (join the translated segments). For `kind === "word"` also `https://api.dictionaryapi.dev/api/v2/entries/en/<word>` → first definition, first phonetic text, first non-empty audio URL, part of speech. Result: `register: "unclassified"`, `senses: []`, `examples: []`, `contextSenseKey: ""`, `contextMeaningVi = meaningVi`, `source: "fallback"`. Validate both responses with zod; on failure of both → throw `offline`/`bad-response`.
+- [x] **Step 3: Orchestrator.** Cache hit → return. Key present → Gemini; on `quota`/`offline`/`bad-response`/`invalid-key` → fallback. No key → fallback. Cache only `source: "gemini"` results (fallback results must be upgraded later). Cache holds at most 500 entries (store an insertion-ordered key list; drop oldest).
+- [x] **Step 4: Verify** — `pnpm typecheck && pnpm lint` exit 0. Then a throwaway script (not committed) `node --experimental-strip-types scratch-lookup.ts` calling `lookup` with a real key from the env var `GEMINI_API_KEY` for `establishes` in "The study establishes a clear link between sleep and memory." → prints a result whose `headword` is `establish`, `contextSenseKey` relates to "prove/show", every synonym has a `register`. Run it again with an invalid key → prints a `source: "fallback"` result. Delete the script.
+- [x] **Step 5: Commit** — `feat(core): Gemini lookup with fallback and cache`.
 
 ---
 
@@ -285,16 +285,16 @@ export function exportBackup(repo: CardRepository, now: number): Promise<string>
 export function importBackup(repo: CardRepository, json: string, now: number): Promise<{ cards: number; sets: number }>
 ```
 
-- [ ] **Step 1: `saveCapture` rules.**
+- [x] **Step 1: `saveCapture` rules.**
   - `result === null` → new `pending` card: `headword = normalizeText(capture.text)`, `senseKey = ""`, `kind = classifyKind(text)`.
   - `result` present → look up `findByKey(result.headword, result.contextSenseKey)`. Found → append `capture.context` to `contexts` (skip if the same sentence is already there), `created: false`. Not found → new `complete` card.
   - New cards: `id = crypto.randomUUID()`, `setIds = activeSetId ? [activeSetId] : []`, `productive = false`, `schedules.recognition = newSchedule(now)`, `production = null`.
-- [ ] **Step 2: `enrichPending`** — set `data`, `headword`, `senseKey = result.contextSenseKey`, `status: "complete"`; if another non-deleted card now has the same key, merge into it (append contexts, union `setIds`, OR `productive`) and tombstone the pending card; return the surviving card.
-- [ ] **Step 3: `applyLookupLapse`** — find by key; return `null` if none, if `!hasBeenReviewed(recognition)`, or if `lastLookupLapseDay === localDay(now)`. Otherwise `rate(recognition, "again", now)`, set `lastLookupLapseDay`, return card.
-- [ ] **Step 4: `setProductive`** — on: `production = production ?? newSchedule(now)`; off: keep the stored schedule but `productive = false` (review ignores it).
-- [ ] **Step 5: Backup** — import validates with `BackupFileSchema`; merges by id keeping the record with the larger `updatedAt`.
-- [ ] **Step 6: Verify** — `pnpm typecheck && pnpm lint` exit 0. Throwaway script (not committed) using `memoryStore()`: save `establish` with contextSenseKey `prove` twice with different sentences → 1 card with 2 contexts; save with `set up` → 2 cards; save `null` result then `enrichPending` to `prove` → still 2 cards. Review Focus #5 confirmed. Delete the script.
-- [ ] **Step 7: Commit** — `feat(core): card identity, service, sets and backup`.
+- [x] **Step 2: `enrichPending`** — set `data`, `headword`, `senseKey = result.contextSenseKey`, `status: "complete"`; if another non-deleted card now has the same key, merge into it (append contexts, union `setIds`, OR `productive`) and tombstone the pending card; return the surviving card.
+- [x] **Step 3: `applyLookupLapse`** — find by key; return `null` if none, if `!hasBeenReviewed(recognition)`, or if `lastLookupLapseDay === localDay(now)`. Otherwise `rate(recognition, "again", now)`, set `lastLookupLapseDay`, return card.
+- [x] **Step 4: `setProductive`** — on: `production = production ?? newSchedule(now)`; off: keep the stored schedule but `productive = false` (review ignores it).
+- [x] **Step 5: Backup** — import validates with `BackupFileSchema`; merges by id keeping the record with the larger `updatedAt`.
+- [x] **Step 6: Verify** — `pnpm typecheck && pnpm lint` exit 0. Throwaway script (not committed) using `memoryStore()`: save `establish` with contextSenseKey `prove` twice with different sentences → 1 card with 2 contexts; save with `set up` → 2 cards; save `null` result then `enrichPending` to `prove` → still 2 cards. Review Focus #5 confirmed. Delete the script.
+- [x] **Step 7: Commit** — `feat(core): card identity, service, sets and backup`.
 
 ---
 
@@ -320,10 +320,10 @@ export async function lockStorageToTrustedContexts(): Promise<void>
 export const GEMINI_KEY_STORAGE_KEY = "secret:geminiKey";
 ```
 
-- [ ] **Step 1:** Background on startup: `lockStorageToTrustedContexts()` (`browser.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`), create repository + lookup deps (`getApiKey` reads `GEMINI_KEY_STORAGE_KEY`; cache uses the same store under prefix `cache:`).
-- [ ] **Step 2:** Router: reject unless `sender.id === browser.runtime.id`; validate payload with zod; `lookup` → `lookup()` then `applyLookupLapse()`; `save` → `saveCapture()`; errors returned as `{ error: LookupErrorKind }`, never thrown across the boundary.
-- [ ] **Step 3: Verify** — `pnpm typecheck && pnpm lint && pnpm build` exit 0.
-- [ ] **Step 4: Commit** — `feat(extension): background storage and message router`.
+- [x] **Step 1:** Background on startup: `lockStorageToTrustedContexts()` (`browser.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`), create repository + lookup deps (`getApiKey` reads `GEMINI_KEY_STORAGE_KEY`; cache uses the same store under prefix `cache:`).
+- [x] **Step 2:** Router: reject unless `sender.id === browser.runtime.id`; validate payload with zod; `lookup` → `lookup()` then `applyLookupLapse()`; `save` → `saveCapture()`; errors returned as `{ error: LookupErrorKind }`, never thrown across the boundary.
+- [x] **Step 3: Verify** — `pnpm typecheck && pnpm lint && pnpm build` exit 0.
+- [x] **Step 4: Commit** — `feat(extension): background storage and message router`.
 
 ---
 
@@ -335,10 +335,10 @@ export const GEMINI_KEY_STORAGE_KEY = "secret:geminiKey";
 - Consumes: `enrichPending`, `lookup`, `CardRepository`.
 - Produces: `enrichAllPending(repo, deps, now): Promise<number>`; manifest `commands` `save-selection` (`Alt+Shift+S`) and `lookup-selection` (`Alt+Shift+L`); background forwards a command to the active tab as `{ type: "command", name }` via `browser.tabs.sendMessage`.
 
-- [ ] **Step 1:** `enrichAllPending` loops pending cards (oldest first, max 20 per run), calls `lookup` with the card's latest context; on success `enrichPending`; on `quota`/`offline` stop the run.
-- [ ] **Step 2:** Run it on `runtime.onStartup`, after every `save` of a pending card, and on a `chrome.alarms` alarm `enrich` every 15 minutes.
-- [ ] **Step 3: Verify** — `pnpm build`; load the extension (`pnpm --filter @english-tool/extension dev`), set DevTools Network to Offline, save a word with `Alt+Shift+S` → toast `Đã lưu ✓` appears immediately; go online and trigger the alarm (or reload extension) → the card becomes `complete` (inspect storage in the service-worker DevTools). Review Focus #1/#2.
-- [ ] **Step 4: Commit** — `feat(extension): pending enrichment and save shortcut`.
+- [x] **Step 1:** `enrichAllPending` loops pending cards (oldest first, max 20 per run), calls `lookup` with the card's latest context; on success `enrichPending`; on `quota`/`offline` stop the run.
+- [x] **Step 2:** Run it on `runtime.onStartup`, after every `save` of a pending card, and on a `chrome.alarms` alarm `enrich` every 15 minutes.
+- [x] **Step 3: Verify** — `pnpm build`; load the extension (`pnpm --filter @english-tool/extension dev`), set DevTools Network to Offline, save a word with `Alt+Shift+S` → toast `Đã lưu ✓` appears immediately; go online and trigger the alarm (or reload extension) → the card becomes `complete` (inspect storage in the service-worker DevTools). Review Focus #1/#2.
+- [x] **Step 4: Commit** — `feat(extension): pending enrichment and save shortcut`.
 
 ---
 
@@ -360,11 +360,11 @@ export function LookupPopup(props: { info: SelectionInfo; mode: DisplayMode; onC
 export function Field(props: { id: FieldId; result: LookupResult; context: string }): JSX.Element | null
 ```
 
-- [ ] **Step 1:** `mountCapture` uses WXT `createShadowRootUi` (`cssInjectionMode: "ui"`, `isolateEvents: true`) when `ctx` is given (content script); with `ctx === null` (our own PDF viewer page) it renders into a plain fixed-position container with the same stylesheet. Positions near `rect`. Trigger: `lookupTrigger === "auto"` → on `mouseup` with a valid selection open the popup and request lookup; `"shortcut"` → show a 24 px icon button next to the selection; click or `lookup-selection` command opens the popup. `save-selection` command saves the current selection immediately (with the cached result if the popup already has one, else `null`) and shows the toast `Đã lưu ✓` for 1.5 s.
-- [ ] **Step 2:** `LookupPopup` renders `MODES[mode].lookup` fields via `Field`; register shown as emoji + label; senses grouped with their synonyms; 🔊 plays `audioUrl` or falls back to `speechSynthesis` (`en-US`). Buttons: `Lưu` (S), `Xem đủ`/`Thu gọn` (F), "Muốn dùng được từ này" toggle (P, enabled after save), close (Esc). States: loading skeleton; fallback badge "Bản dịch cơ bản" when `source === "fallback"`; error text for `no-key` linking to options. All text via JSX (no raw HTML).
-- [ ] **Step 3:** Over-length selection → popup shows `Đoạn chọn quá dài (tối đa 500 ký tự)`.
-- [ ] **Step 4: Verify** — `pnpm build`; `pnpm look https://en.wikipedia.org/wiki/Memory shots/t9-light.png --select "establishes"` (pick a word present on the page) and a dark-themed page (e.g. `https://github.com/` in dark mode or any dark site) `shots/t9-dark.png`; open both PNGs with Read: popup readable, same styling on both (Review Focus #4). Manually: selecting inside a textarea shows nothing; selecting across two paragraphs works; `establish` in two different senses creates two cards (Review Focus #3, #5).
-- [ ] **Step 5: Commit** — `feat(extension): selection capture and lookup popup`.
+- [x] **Step 1:** `mountCapture` uses WXT `createShadowRootUi` (`cssInjectionMode: "ui"`, `isolateEvents: true`) when `ctx` is given (content script); with `ctx === null` (our own PDF viewer page) it renders into a plain fixed-position container with the same stylesheet. Positions near `rect`. Trigger: `lookupTrigger === "auto"` → on `mouseup` with a valid selection open the popup and request lookup; `"shortcut"` → show a 24 px icon button next to the selection; click or `lookup-selection` command opens the popup. `save-selection` command saves the current selection immediately (with the cached result if the popup already has one, else `null`) and shows the toast `Đã lưu ✓` for 1.5 s.
+- [x] **Step 2:** `LookupPopup` renders `MODES[mode].lookup` fields via `Field`; register shown as emoji + label; senses grouped with their synonyms; 🔊 plays `audioUrl` or falls back to `speechSynthesis` (`en-US`). Buttons: `Lưu` (S), `Xem đủ`/`Thu gọn` (F), "Muốn dùng được từ này" toggle (P, enabled after save), close (Esc). States: loading skeleton; fallback badge "Bản dịch cơ bản" when `source === "fallback"`; error text for `no-key` linking to options. All text via JSX (no raw HTML).
+- [x] **Step 3:** Over-length selection → popup shows `Đoạn chọn quá dài (tối đa 500 ký tự)`.
+- [x] **Step 4: Verify** — `pnpm build`; `pnpm look https://en.wikipedia.org/wiki/Memory shots/t9-light.png --select "establishes"` (pick a word present on the page) and a dark-themed page (e.g. `https://github.com/` in dark mode or any dark site) `shots/t9-dark.png`; open both PNGs with Read: popup readable, same styling on both (Review Focus #4). Manually: selecting inside a textarea shows nothing; selecting across two paragraphs works; `establish` in two different senses creates two cards (Review Focus #3, #5).
+- [x] **Step 5: Commit** — `feat(extension): selection capture and lookup popup`.
 
 ---
 
@@ -376,10 +376,10 @@ export function Field(props: { id: FieldId; result: LookupResult; context: strin
 - Consumes: `mountCapture(null, document)`.
 - Produces: viewer page `pdf-viewer.html?file=<encoded url>`; `installPdfRedirect(): Promise<void>`.
 
-- [ ] **Step 1:** Viewer renders the PDF with `pdfjs-dist` (canvas + text layer so text is selectable), continuous scroll, page width fit; then `mountCapture(null, document)`. Worker file bundled locally (no CDN). If PDF.js needs `'wasm-unsafe-eval'`, add it to `content_security_policy.extension_pages` with a comment.
-- [ ] **Step 2:** `installPdfRedirect` registers one dynamic `declarativeNetRequest` rule: `main_frame`, `regexFilter: "^(https?|file)://[^#]*\\.pdf([?#].*)?$"`, action `redirect` → `regexSubstitution: "chrome-extension://<runtime id>/pdf-viewer.html?file=\\0"`. Add `pdf-viewer.html` to `web_accessible_resources` (matches `<all_urls>`), and `host_permissions: ["<all_urls>"]` so the viewer can fetch PDF bytes cross-origin. Popup (Task 11) also offers "Mở PDF này trong English Tool" for PDFs whose URL has no `.pdf`.
-- [ ] **Step 3: Verify** — `pnpm build`; `pnpm look https://arxiv.org/pdf/1706.03762 shots/t10.png --select "attention"` (or any PDF URL ending in `.pdf`) → screenshot shows the PDF in our viewer with the popup. Manually: a local `file:///…/x.pdf` opens in the viewer after enabling "Allow access to file URLs".
-- [ ] **Step 4: Commit** — `feat(extension): bundled PDF.js viewer with selection lookup`.
+- [x] **Step 1:** Viewer renders the PDF with `pdfjs-dist` (canvas + text layer so text is selectable), continuous scroll, page width fit; then `mountCapture(null, document)`. Worker file bundled locally (no CDN). If PDF.js needs `'wasm-unsafe-eval'`, add it to `content_security_policy.extension_pages` with a comment.
+- [x] **Step 2:** `installPdfRedirect` registers one dynamic `declarativeNetRequest` rule: `main_frame`, `regexFilter: "^(https?|file)://[^#]*\\.pdf([?#].*)?$"`, action `redirect` → `regexSubstitution: "chrome-extension://<runtime id>/pdf-viewer.html?file=\\0"`. Add `pdf-viewer.html` to `web_accessible_resources` (matches `<all_urls>`), and `host_permissions: ["<all_urls>"]` so the viewer can fetch PDF bytes cross-origin. Popup (Task 11) also offers "Mở PDF này trong English Tool" for PDFs whose URL has no `.pdf`.
+- [x] **Step 3: Verify** — `pnpm build`; `pnpm look https://arxiv.org/pdf/1706.03762 shots/t10.png --select "attention"` (or any PDF URL ending in `.pdf`) → screenshot shows the PDF in our viewer with the popup. Manually: a local `file:///…/x.pdf` opens in the viewer after enabling "Allow access to file URLs".
+- [x] **Step 4: Commit** — `feat(extension): bundled PDF.js viewer with selection lookup`.
 
 ---
 
@@ -391,14 +391,14 @@ export function Field(props: { id: FieldId; result: LookupResult; context: strin
 - Consumes: Task 6 service/backup functions, `GEMINI_KEY_STORAGE_KEY`.
 - Produces: options sections, in order: **Gemini key** (password input, Save, "Lấy key miễn phí" link to `https://aistudio.google.com/app/apikey`, 3-step guide, status line from a test lookup of `hello`); **Tra từ** (radio: "Bôi đen là hiện nghĩa" = `auto` / "Bôi đen rồi nhấn phím tắt" = `shortcut`; link to `chrome://extensions/shortcuts`); **Hiển thị** (radio Đầy đủ / Ngắn gọn); **Bộ thẻ** (list with rename/delete, create, choose "Bộ đang dùng"); **Sao lưu** (Xuất file `.json`, Nhập file `.json` with result counts). Toolbar popup: total cards / pending count, buttons "Cài đặt", "Mở PDF này trong English Tool" (when the active tab URL looks like a PDF), "Ôn tập" (disabled, tooltip "Có trong bản tiếp theo").
 
-- [ ] **Step 1:** Build both pages in Preact, mobile-safe widths, visible focus states, keyboard reachable.
-- [ ] **Step 2: Verify** — `pnpm build`; screenshot the options page (`pnpm look chrome-extension://<id>/options.html shots/t11.png` — the tool prints the extension id from `context.serviceWorkers()`); manually: save key → status OK; switch trigger to `shortcut` → selecting text shows only the icon; export, delete a card, import → card back.
-- [ ] **Step 3: Commit** — `feat(extension): options page and toolbar popup`.
+- [x] **Step 1:** Build both pages in Preact, mobile-safe widths, visible focus states, keyboard reachable.
+- [x] **Step 2: Verify** — `pnpm build`; screenshot the options page (`pnpm look chrome-extension://<id>/options.html shots/t11.png` — the tool prints the extension id from `context.serviceWorkers()`); manually: save key → status OK; switch trigger to `shortcut` → selecting text shows only the icon; export, delete a card, import → card back.
+- [x] **Step 3: Commit** — `feat(extension): options page and toolbar popup`.
 
 ---
 
 ### Task 12: Final pass
 
-- [ ] **Step 1:** Grep for forbidden patterns: `innerHTML`, `insertAdjacentHTML`, `console.log(` with key/token variables, `?key=`. None allowed.
-- [ ] **Step 2: Verify** — `pnpm typecheck && pnpm lint && pnpm build` exit 0; walk Review Focus #1–#5 once more on the built extension and note results in the PR/commit message.
-- [ ] **Step 3: Commit** — `chore: plan 1 final pass`.
+- [x] **Step 1:** Grep for forbidden patterns: `innerHTML`, `insertAdjacentHTML`, `console.log(` with key/token variables, `?key=`. None allowed.
+- [x] **Step 2: Verify** — `pnpm typecheck && pnpm lint && pnpm build` exit 0; walk Review Focus #1–#5 once more on the built extension and note results in the PR/commit message.
+- [x] **Step 3: Commit** — `chore: plan 1 final pass`.
