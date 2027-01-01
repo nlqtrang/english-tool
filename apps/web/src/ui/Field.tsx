@@ -1,13 +1,7 @@
 import type { JSX } from "preact";
-import type { Card, FieldId, LookupResult, Register, Synonym } from "@english-tool/core";
-import { IconSpeak, sharedStrings, useT, type Params, type SharedKey } from "@english-tool/ui";
-
-const REGISTER_ICON: Record<Register, string> = {
-  common: "🗣",
-  formal: "📝",
-  academic: "🎓",
-  unclassified: "·",
-};
+import type { CaptureContext, Card, FieldId, LookupResult, Register, Synonym } from "@english-tool/core";
+import { IconSpeak, REGISTER_ICON, sharedStrings, useT, type Params, type SharedKey } from "@english-tool/ui";
+import { shellStrings } from "./strings";
 
 type T = (key: SharedKey, params?: Params) => string;
 
@@ -49,8 +43,8 @@ function RegMark({ register, t }: { register: Register; t: T }) {
 function SynonymList({ items, t }: { items: Synonym[]; t: T }) {
   return (
     <ul class="f-list">
-      {items.map((syn) => (
-        <li key={syn.text} title={syn.definitionEn}>
+      {items.map((syn, i) => (
+        <li key={`${i}:${syn.text}`} title={syn.definitionEn}>
           <RegMark register={syn.register} t={t} /> <strong>{syn.text}</strong>{" "}
           <span class="muted">{syn.meaningVi}</span>
         </li>
@@ -59,25 +53,37 @@ function SynonymList({ items, t }: { items: Synonym[]; t: T }) {
   );
 }
 
+/**
+ * The source shown for a context. A context without a URL was typed in by hand: it reads
+ * "Added manually" in the current language, whatever title is stored (cards saved before
+ * Plan 3 hold the Vietnamese text).
+ */
+export function useSourceLabel(): (ctx: CaptureContext) => string {
+  const t = useT(shellStrings);
+  return (ctx) => (ctx.sourceUrl === "" ? t("source.manual") : ctx.sourceTitle);
+}
+
 /** Renders one field of a card. Strings are rendered as text only (never HTML). */
 export function Field({ id, card }: { id: FieldId; card: Card }): JSX.Element | null {
   const t = useT(sharedStrings);
+  const sourceLabel = useSourceLabel();
   const data = card.data;
   const ctx = card.contexts.at(-1);
   if (id === "headword") return <div class="f-headword">{data?.headword ?? card.headword}</div>;
   if (id === "contextSentence") {
     if (!ctx?.sentence) return null;
+    const source = sourceLabel(ctx);
     return (
       <blockquote class="f-context">
         {ctx.sentence}
-        {ctx.sourceTitle ? (
+        {source ? (
           <cite>
             {isHttpUrl(ctx.sourceUrl) ? (
               <a href={ctx.sourceUrl} target="_blank" rel="noopener noreferrer">
-                {ctx.sourceTitle}
+                {source}
               </a>
             ) : (
-              ctx.sourceTitle
+              source
             )}
           </cite>
         ) : null}
@@ -132,8 +138,8 @@ export function Field({ id, card }: { id: FieldId; card: Card }): JSX.Element | 
         <section class="f-section">
           <h4 class="f-label">{t("field.prepositions")}</h4>
           <ul class="f-list f-preps">
-            {extras.prepositions.map((p) => (
-              <li key={p.pattern}>
+            {extras.prepositions.map((p, i) => (
+              <li key={`${i}:${p.pattern}`}>
                 <strong>{p.pattern}</strong> <span class="muted">{p.meaningVi}</span>
                 {p.example ? <span class="f-example">{p.example}</span> : null}
               </li>
@@ -146,8 +152,8 @@ export function Field({ id, card }: { id: FieldId; card: Card }): JSX.Element | 
         <section class="f-section">
           <h4 class="f-label">{t("field.wordFamily")}</h4>
           <ul class="f-list f-family">
-            {extras.wordFamily.map((w) => (
-              <li key={`${w.word}|${w.partOfSpeech}`}>
+            {extras.wordFamily.map((w, i) => (
+              <li key={`${i}:${w.word}`}>
                 <strong>{w.word}</strong>
                 {w.partOfSpeech ? <span class="tag">{w.partOfSpeech}</span> : null}
                 <span class="muted">{w.meaningVi}</span>
@@ -181,8 +187,8 @@ export function Field({ id, card }: { id: FieldId; card: Card }): JSX.Element | 
         <section class="f-section">
           <h4 class="f-label">{t("field.examples")}</h4>
           <ul class="f-list f-examples">
-            {data.examples.map((ex) => (
-              <li key={ex.text}>
+            {data.examples.map((ex, i) => (
+              <li key={`${i}:${ex.text}`}>
                 <RegMark register={ex.register} t={t} /> {ex.text}
               </li>
             ))}

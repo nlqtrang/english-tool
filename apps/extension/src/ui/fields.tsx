@@ -1,14 +1,7 @@
 import type { FieldId, LookupResult, Register, Synonym } from "@english-tool/core";
-import { IconSpeak, sharedStrings, useT, type Params, type SharedKey } from "@english-tool/ui";
+import { IconSpeak, REGISTER_ICON, sharedStrings, useT, type Params, type SharedKey } from "@english-tool/ui";
 
 type T = (key: SharedKey, params?: Params) => string;
-
-const REGISTER_ICON: Record<Register, string> = {
-  common: "🗣",
-  formal: "📝",
-  academic: "🎓",
-  unclassified: "·",
-};
 
 function RegisterBadge({ register, t }: { register: Register; t: T }) {
   const label = t(`register.${register}`);
@@ -49,8 +42,8 @@ function speakTts(text: string) {
 function SynonymList({ items, t }: { items: Synonym[]; t: T }) {
   return (
     <ul class="et-list">
-      {items.map((syn) => (
-        <li key={syn.text} class="et-syn" title={syn.definitionEn}>
+      {items.map((syn, i) => (
+        <li key={`${i}:${syn.text}`} class="et-syn" title={syn.definitionEn}>
           <RegMark register={syn.register} t={t} />
           <span class="et-grow">
             <strong lang="en">{syn.text}</strong> <span class="et-muted">{syn.meaningVi}</span>
@@ -120,8 +113,8 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
         <section class="et-section">
           <h4 class="et-label">{t("field.prepositions")}</h4>
           <ul class="et-list">
-            {extras.prepositions.map((p) => (
-              <li key={p.pattern} class="et-item">
+            {extras.prepositions.map((p, i) => (
+              <li key={`${i}:${p.pattern}`} class="et-item">
                 <span>
                   <strong lang="en">{p.pattern}</strong> <span class="et-muted">{p.meaningVi}</span>
                 </span>
@@ -140,8 +133,8 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
         <section class="et-section">
           <h4 class="et-label">{t("field.wordFamily")}</h4>
           <ul class="et-list">
-            {extras.wordFamily.map((w) => (
-              <li key={`${w.word}|${w.partOfSpeech}`} class="et-item et-family">
+            {extras.wordFamily.map((w, i) => (
+              <li key={`${i}:${w.word}`} class="et-item et-family">
                 <strong lang="en">{w.word}</strong>
                 {w.partOfSpeech ? <span class="et-tag">{w.partOfSpeech}</span> : null}
                 <span class="et-muted">{w.meaningVi}</span>
@@ -175,8 +168,8 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
         <section class="et-section">
           <h4 class="et-label">{t("field.examples")}</h4>
           <ul class="et-list">
-            {result.examples.map((ex) => (
-              <li key={ex.text} class="et-syn">
+            {result.examples.map((ex, i) => (
+              <li key={`${i}:${ex.text}`} class="et-syn">
                 <RegMark register={ex.register} t={t} />
                 <span class="et-grow" lang="en">
                   {ex.text}

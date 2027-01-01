@@ -12,7 +12,6 @@ export const addStrings = defineStrings({
     "lookup": "Tra",
     "looking": "Đang tra…",
     "save": "Lưu",
-    "sourceTitle": "Thêm thủ công",
     "resultLabel": "Kết quả tra",
     "fallback": "Kết quả cơ bản (chưa có Gemini); thẻ sẽ được tra lại đầy đủ sau.",
     "lookupFailed": "Không tra được lúc này. Bạn vẫn có thể lưu, thẻ sẽ được tra nghĩa sau.",
@@ -24,9 +23,6 @@ export const addStrings = defineStrings({
     "errorTitle": "Không đọc được dữ liệu",
     "errorText": "Dữ liệu trên máy không đọc được lúc này, nên chưa thể lưu thẻ.",
     "retry": "Thử lại",
-    "hintLead": "Phím tắt",
-    "hintLookup": "tra",
-    "hintSave": "lưu",
   },
   en: {
     "title": "Add",
@@ -38,7 +34,6 @@ export const addStrings = defineStrings({
     "lookup": "Look up",
     "looking": "Looking up…",
     "save": "Save",
-    "sourceTitle": "Added manually",
     "resultLabel": "Lookup result",
     "fallback": "Basic result (no Gemini); the card will be looked up in full later.",
     "lookupFailed": "Could not look it up right now. You can still save it; the card will be looked up later.",
@@ -50,9 +45,6 @@ export const addStrings = defineStrings({
     "errorTitle": "Could not read your data",
     "errorText": "The data on this device cannot be read right now, so a card cannot be saved yet.",
     "retry": "Try again",
-    "hintLead": "Shortcuts",
-    "hintLookup": "look up",
-    "hintSave": "save",
   },
 });
 

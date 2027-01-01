@@ -39,9 +39,7 @@ export const cardsStrings = defineStrings({
     "tag.kind.sentence": "Loại: câu",
     "tag.saved": "Lưu: {month}",
 
-    "edit.title": "Sửa thẻ",
     "edit.back": "Danh sách thẻ",
-    "edit.backAria": "Quay lại",
     "edit.loading": "Đang tải thẻ…",
     "edit.notFoundTitle": "Không tìm thấy thẻ",
     "edit.notFoundText": "Thẻ này có thể đã bị xoá.",
@@ -117,9 +115,7 @@ export const cardsStrings = defineStrings({
     "tag.kind.sentence": "Type: sentence",
     "tag.saved": "Saved: {month}",
 
-    "edit.title": "Edit card",
     "edit.back": "Cards",
-    "edit.backAria": "Go back",
     "edit.loading": "Loading card…",
     "edit.notFoundTitle": "Card not found",
     "edit.notFoundText": "This card may have been deleted.",

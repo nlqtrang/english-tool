@@ -6,6 +6,7 @@ import {
   IconInbox,
   IconSearch,
   localeOf,
+  REGISTER_ICON,
   sharedStrings,
   useLang,
   useT,
@@ -14,11 +15,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { href } from "../router";
 import { useApp, useData } from "../state/app";
-import { useShortcuts } from "../ui/shortcuts";
+import { REPEATABLE_NAV_KEYS, useShortcuts } from "../ui/shortcuts";
 import { cardsStrings, type CardsKey } from "./cards-strings";
 import "./cards.css";
-
-const REGISTER_ICON: Record<Register, string> = { common: "🗣", formal: "📝", academic: "🎓", unclassified: "·" };
 
 function isInteractive(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && t.closest("button, a, input, textarea, select, [contenteditable]") !== null;
@@ -103,13 +102,17 @@ export function Cards() {
     if (card) window.location.hash = href({ page: "card", id: card.id });
   };
 
-  useShortcuts({
-    j: () => move(1),
-    J: () => move(1),
-    k: () => move(-1),
-    K: () => move(-1),
-    "/": () => searchRef.current?.focus(),
-  });
+  useShortcuts(
+    {
+      j: () => move(1),
+      J: () => move(1),
+      k: () => move(-1),
+      K: () => move(-1),
+      "/": () => searchRef.current?.focus(),
+    },
+    true,
+    REPEATABLE_NAV_KEYS,
+  );
 
   // Enter opens the selected card only when focus is not on a control, so Enter on a link/button stays native.
   useEffect(() => {
