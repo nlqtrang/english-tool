@@ -113,7 +113,8 @@ export async function enrichPending(repo: CardRepository, cardId: string, result
 /**
  * Looking up an entry that is already stored counts as forgetting it: rate the
  * recognition schedule "again" — at most once per card per local day, and never
- * for a card that has not been reviewed yet.
+ * for a card that has not been reviewed yet. This is a review, not an edit, so
+ * `updatedAt` is left unchanged (merge contract).
  */
 export async function applyLookupLapse(repo: CardRepository, result: LookupResult, now: number): Promise<Card | null> {
   const card = await repo.findByKey(result.headword, result.contextSenseKey);
@@ -124,7 +125,6 @@ export async function applyLookupLapse(repo: CardRepository, result: LookupResul
     ...card,
     schedules: { ...card.schedules, recognition: rate(card.schedules.recognition, "again", now) },
     lastLookupLapseDay: today,
-    updatedAt: now,
   };
   await repo.put(updated);
   return updated;
