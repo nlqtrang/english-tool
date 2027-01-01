@@ -1,3 +1,4 @@
+import "./zod-config";
 // Base styles first so page stylesheets (imported by the pages below) can override them.
 import "./ui/styles.css";
 import { render } from "preact";

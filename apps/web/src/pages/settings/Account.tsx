@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { SyncErrorKind } from "@english-tool/core";
+import { PRIVACY_URL, type SyncErrorKind } from "@english-tool/core";
 import { IconAlert, IconCheck, IconSync, relativeTime, sharedStrings, useLang, useT } from "@english-tool/ui";
 import { startSignIn, useSignInPhase } from "../../auth/signin";
 import { getSyncRunner, useNow, useSyncStatus } from "../../sync/runner";
@@ -184,6 +184,9 @@ export function Account() {
     <section class="surface set-section" aria-labelledby="set-account">
       <SectionHead id="set-account" Icon={IconSync} title={t("account.title")} intro={t("account.intro")} />
       <div class="stack">{body}</div>
+      <a class="set-text" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+        {ts("common.privacy")}
+      </a>
     </section>
   );
 }
