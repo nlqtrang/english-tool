@@ -26,3 +26,5 @@ export * from "./sync/types";
 export * from "./sync/canonical";
 export * from "./sync/merge";
 export * from "./sync/local";
+export * from "./sync/drive";
+export * from "./sync/sync";
