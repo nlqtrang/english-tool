@@ -1,6 +1,8 @@
 // Visual-check tool: loads the built extension into Playwright's bundled Chromium,
 // opens a URL, optionally selects text, and saves a screenshot.
-// Usage: pnpm look <url> <out.png> [--select "<text>"] [--mobile] [--wait <ms>]
+// Usage: pnpm look <url> <out.png> [--select "<text>"] [--mobile] [--width <px>] [--dark] [--wait <ms>]
+//   --mobile: 390x844 viewport; --width: viewport width in px (overrides --mobile's width);
+//   --dark: emulate prefers-color-scheme: dark (the "system" theme follows it).
 import { chromium } from "playwright";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 const args = process.argv.slice(2);
 const [url, out] = args;
 if (!url || !out) {
-  console.error('usage: pnpm look <url> <out.png> [--select "<text>"] [--mobile] [--wait <ms>]');
+  console.error('usage: pnpm look <url> <out.png> [--select "<text>"] [--mobile] [--width <px>] [--dark] [--wait <ms>]');
   process.exit(2);
 }
 const flag = (name: string): string | undefined => {
@@ -19,12 +21,16 @@ const flag = (name: string): string | undefined => {
 const selectText = flag("--select");
 const waitMs = Number(flag("--wait") ?? "2000");
 const mobile = args.includes("--mobile");
+const dark = args.includes("--dark");
+const width = Number(flag("--width") ?? (mobile ? "390" : "1280"));
+const height = mobile || width < 600 ? 844 : 900;
 
 const ext = resolve("apps/extension/.output/chrome-mv3");
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "et-look-")), {
   channel: "chromium",
   headless: true,
-  viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+  viewport: { width, height },
+  colorScheme: dark ? "dark" : "light",
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 
