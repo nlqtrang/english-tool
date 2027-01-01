@@ -1,7 +1,7 @@
+import type { ReviewFilter } from "@english-tool/core";
 import { useEffect, useState } from "preact/hooks";
 
-// Same shape as core review/queue.ts (Task 6); switch to the core import after merge.
-export type ReviewFilter = { kind: "all" } | { kind: "set"; setId: string } | { kind: "tag"; tag: string };
+export type { ReviewFilter };
 
 export type Route =
   | { page: "review"; filter: ReviewFilter }
