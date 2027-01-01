@@ -1,3 +1,4 @@
+import "../../zod-config";
 import { render } from "preact";
 import "@english-tool/ui/tokens.css";
 import { applyTheme } from "@english-tool/ui";

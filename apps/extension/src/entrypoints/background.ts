@@ -1,3 +1,4 @@
+import "../zod-config";
 import { createRepository, type LookupDeps } from "@english-tool/core";
 import { ENRICH_ALARM, ENRICH_PERIOD_MINUTES, enrichAndBackfill } from "../background/enrich";
 import { createLock } from "../background/lock";

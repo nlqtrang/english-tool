@@ -1,3 +1,4 @@
+import "../../zod-config";
 import { GlobalWorkerOptions, TextLayer, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 // Bundled with the extension — never loaded from a CDN.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";

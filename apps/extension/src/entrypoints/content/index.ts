@@ -1,3 +1,4 @@
+import "../../zod-config";
 import { mountCapture } from "../../capture/mount";
 
 export default defineContentScript({
