@@ -161,8 +161,14 @@ function foldGroup(survivor: Card, group: Card[]): Card {
   return folded;
 }
 
-/** Among live complete cards, one card per `cardKey`; the others become tombstones. */
-function dedupeByIdentity(cards: Map<string, Card>): void {
+/**
+ * Among live complete cards, one card per `cardKey`; the others become tombstones.
+ * `rescued` holds live cards that lost to a tombstone of their own id: when a live card
+ * with the same identity survives, their work (reviews, contexts, sets, edits) is folded
+ * into it, because that tombstone came from an identity merge on another device. With no
+ * live twin the tombstone was a real deletion and the rescued card is dropped.
+ */
+function dedupeByIdentity(cards: Map<string, Card>, rescued: Card[]): void {
   const groups = new Map<string, Card[]>();
   for (const card of cards.values()) {
     if (card.deletedAt !== null || card.status !== "complete") continue;
@@ -171,29 +177,59 @@ function dedupeByIdentity(cards: Map<string, Card>): void {
     if (group) group.push(card);
     else groups.set(key, [card]);
   }
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
+  const extras = new Map<string, Card[]>();
+  for (const card of rescued) {
+    const key = cardKey(card.headword, card.senseKey);
+    if (!groups.has(key)) continue;
+    const list = extras.get(key);
+    if (list) list.push(card);
+    else extras.set(key, [card]);
+  }
+  for (const [key, group] of groups) {
+    const extra = extras.get(key) ?? [];
+    if (group.length < 2 && extra.length === 0) continue;
     const survivor = group.reduce((s, c) =>
       c.createdAt < s.createdAt || (c.createdAt === s.createdAt && compareStrings(c.id, s.id) < 0) ? c : s,
     );
-    const folded = foldGroup(survivor, group);
+    const folded = foldGroup(survivor, [...group, ...extra]);
     cards.set(folded.id, folded);
+    // Rescued cards keep the tombstone already stored under their id.
     for (const loser of group) {
       if (loser.id !== survivor.id) cards.set(loser.id, { ...loser, deletedAt: folded.updatedAt, updatedAt: folded.updatedAt });
     }
   }
 }
 
-/** Deterministic merge of two snapshots (pure; inputs are not modified). */
+/**
+ * The live complete side when one version of a card is a tombstone and the other is not,
+ * and both carry the same identity. A live copy whose identity changed since the tombstone
+ * was written is not folded anywhere: it would move its work into an unrelated card.
+ */
+function liveAgainstTombstone(x: Card, y: Card): Card | undefined {
+  const [live, dead] = x.deletedAt === null ? [x, y] : [y, x];
+  if (live.deletedAt !== null || dead.deletedAt === null || live.status !== "complete") return undefined;
+  return cardKey(live.headword, live.senseKey) === cardKey(dead.headword, dead.senseKey) ? live : undefined;
+}
+
+/**
+ * Deterministic merge of two snapshots (pure; inputs are not modified). A tombstone always
+ * wins for its own id; work on a live copy that lost to a dedupe tombstone is folded into
+ * the surviving card of the same identity (see dedupeByIdentity).
+ */
 export function mergeSnapshots(a: SyncSnapshot, b: SyncSnapshot): SyncSnapshot {
   const cards = new Map<string, Card>();
+  const rescued: Card[] = [];
   for (const id of sortedUnion(Object.keys(a.cards), Object.keys(b.cards))) {
     const x = own(a.cards, id);
     const y = own(b.cards, id);
+    if (x && y) {
+      const live = liveAgainstTombstone(x, y);
+      if (live) rescued.push(live);
+    }
     const merged = x && y ? mergeCard(x, y) : (x ?? y);
     if (merged) cards.set(id, merged);
   }
-  dedupeByIdentity(cards);
+  dedupeByIdentity(cards, rescued);
 
   const sets = new Map<string, CardSet>();
   for (const id of sortedUnion(Object.keys(a.sets), Object.keys(b.sets))) {

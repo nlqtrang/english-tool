@@ -1,7 +1,7 @@
 import type { CardRepository } from "../cards/repository";
 import type { Card, CardSet } from "../types";
 import { canonicalJson } from "./canonical";
-import { mergeCard, mergeSet } from "./merge";
+import { mergeSnapshots } from "./merge";
 import type { Stamped, SyncMeta, SyncSnapshot } from "./types";
 
 /** One device's storage as sync sees it. */
@@ -34,27 +34,27 @@ export async function readLocal(side: LocalSide, meta: SyncMeta, now: number): P
 }
 
 /**
- * Write a merged snapshot locally. Each card and set is merged again with what is stored
- * right now, so anything saved while the sync was running is kept. Returns the number of
- * cards written.
+ * Write a merged snapshot locally. It is merged again with what is stored right now
+ * (mergeSnapshots, so identity dedupe and folding of work from dedupe losers apply to the
+ * local copies too), and anything saved while the sync was running is kept. Returns the
+ * number of cards written.
  */
 export async function applyLocal(side: LocalSide, merged: SyncSnapshot): Promise<number> {
-  const currentCards = new Map((await side.repo.all()).map((c) => [c.id, c]));
-  const cardWrites: Card[] = [];
-  for (const incoming of Object.values(merged.cards)) {
-    const current = currentCards.get(incoming.id);
-    const next = current ? mergeCard(current, incoming) : incoming;
-    if (!current || canonicalJson(next) !== canonicalJson(current)) cardWrites.push(next);
-  }
-  if (cardWrites.length > 0) await side.repo.putMany(cardWrites);
+  const currentCards = await side.repo.all();
+  const currentSets = await side.repo.allSets();
+  const current: SyncSnapshot = {
+    cards: Object.fromEntries(currentCards.map((c) => [c.id, c])),
+    sets: Object.fromEntries(currentSets.map((s) => [s.id, s])),
+    settings: merged.settings,
+    geminiKey: merged.geminiKey,
+  };
+  const final = mergeSnapshots(current, merged);
+  const storedCards = new Map(currentCards.map((c) => [c.id, canonicalJson(c)]));
+  const storedSets = new Map(currentSets.map((s) => [s.id, canonicalJson(s)]));
 
-  const currentSets = new Map((await side.repo.allSets()).map((s) => [s.id, s]));
-  const setWrites: CardSet[] = [];
-  for (const incoming of Object.values(merged.sets)) {
-    const current = currentSets.get(incoming.id);
-    const next = current ? mergeSet(current, incoming) : incoming;
-    if (!current || canonicalJson(next) !== canonicalJson(current)) setWrites.push(next);
-  }
+  const cardWrites: Card[] = Object.values(final.cards).filter((c) => storedCards.get(c.id) !== canonicalJson(c));
+  if (cardWrites.length > 0) await side.repo.putMany(cardWrites);
+  const setWrites: CardSet[] = Object.values(final.sets).filter((s) => storedSets.get(s.id) !== canonicalJson(s));
   if (setWrites.length > 0) await side.repo.putSets(setWrites);
 
   if (canonicalJson(await side.repo.getSettings()) !== canonicalJson(merged.settings.value)) {
