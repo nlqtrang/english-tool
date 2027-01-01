@@ -1,11 +1,12 @@
 import { useRef, useState } from "preact/hooks";
-import { useT } from "@english-tool/ui";
+import { sharedStrings, useT } from "@english-tool/ui";
 import { isErrorResponse, MAX_IMPORT_CHARS, send } from "../../messages";
 import { call } from "./call";
 import { optionsStrings } from "./strings";
 
 export function BackupSection() {
   const t = useT(optionsStrings);
+  const ts = useT(sharedStrings);
   const [message, setMessage] = useState<{ text: string; tone: "ok" | "danger" } | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -28,7 +29,7 @@ export function BackupSection() {
     const res = await send({ type: "import", json: await f.text() });
     setMessage(
       isErrorResponse(res)
-        ? { text: t("backup.invalid"), tone: "danger" }
+        ? { text: res.error === "file-too-new" ? ts("backup.tooNewExtension") : t("backup.invalid"), tone: "danger" }
         : { text: t("backup.imported", { cards: res.cards, sets: res.sets }), tone: "ok" },
     );
   };

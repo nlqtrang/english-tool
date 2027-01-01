@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import type { SyncErrorKind } from "@english-tool/core";
+import { RELEASES_PAGE_URL, type SyncErrorKind } from "@english-tool/core";
 import { relativeTime, sharedStrings, useLang, useT, type SharedKey } from "@english-tool/ui";
 import type { AuthStatus } from "../../messages";
 import { call } from "./call";
@@ -108,6 +108,14 @@ export function AccountSection() {
         <p>{t("account.signedIn")}</p>
         <p class={`small ${tone}`} role="status" aria-live="polite">
           {line}
+          {status.lastError === "too-new" ? (
+            <>
+              {" "}
+              <a href={RELEASES_PAGE_URL} target="_blank" rel="noreferrer noopener">
+                {ts("common.download")}
+              </a>
+            </>
+          ) : null}
           {status.lastError && status.lastSyncAt !== null ? (
             <span class="muted">{t("account.lastSuccess", { time: relativeTime(status.lastSyncAt, now, lang) })}</span>
           ) : null}
