@@ -1,24 +1,70 @@
-import { cardTags, type Card } from "@english-tool/core";
+import { cardTags, type Card, type Register } from "@english-tool/core";
+import {
+  IconAdd,
+  IconAlert,
+  IconChevronRight,
+  IconInbox,
+  IconSearch,
+  localeOf,
+  sharedStrings,
+  useLang,
+  useT,
+  type Params,
+} from "@english-tool/ui";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { href } from "../router";
-import { useData } from "../state/app";
+import { useApp, useData } from "../state/app";
 import { useShortcuts } from "../ui/shortcuts";
+import { cardsStrings, type CardsKey } from "./cards-strings";
 import "./cards.css";
 
-const REGISTER_ICON: Record<string, string> = { common: "🗣", formal: "📝", academic: "🎓" };
-
-function dueLabel(card: Card): string {
-  return new Date(card.schedules.recognition.due).toLocaleDateString("vi-VN");
-}
+const REGISTER_ICON: Record<Register, string> = { common: "🗣", formal: "📝", academic: "🎓", unclassified: "·" };
 
 function isInteractive(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && t.closest("button, a, input, textarea, select, [contenteditable]") !== null;
 }
 
+type T = (key: CardsKey, params?: Params) => string;
+type RegisterName = (register: Register) => string;
+
+function asRegister(v: string): Register {
+  return v === "common" || v === "formal" || v === "academic" ? v : "unclassified";
+}
+
+/** A readable label for an automatic tag ("source:manual", "register:formal", "saved:2027-01"...). */
+function tagLabel(tag: string, t: T, registerName: RegisterName, locale: string): string {
+  const sep = tag.indexOf(":");
+  const kind = tag.slice(0, sep);
+  const value = tag.slice(sep + 1);
+  if (kind === "source") {
+    if (value === "manual") return t("tag.source.manual");
+    if (value === "pdf") return t("tag.source.pdf");
+    if (value === "unknown") return t("tag.source.unknown");
+    return t("tag.source.site", { host: value });
+  }
+  if (kind === "register") return t("tag.register", { name: registerName(asRegister(value)) });
+  if (kind === "kind") {
+    if (value === "word") return t("tag.kind.word");
+    if (value === "phrase") return t("tag.kind.phrase");
+    if (value === "sentence") return t("tag.kind.sentence");
+    return tag;
+  }
+  if (kind === "saved") {
+    const [y, m] = value.split("-").map(Number);
+    if (y === undefined || m === undefined || Number.isNaN(y) || Number.isNaN(m)) return tag;
+    const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+    return t("tag.saved", { month });
+  }
+  return tag;
+}
+
 export function Cards() {
+  const app = useApp();
   const data = useData();
-  const firstData = useRef(data);
-  const ready = data !== firstData.current;
+  const lang = useLang();
+  const t = useT(cardsStrings);
+  const shared = useT(sharedStrings);
+  const locale = localeOf(lang);
   const [query, setQuery] = useState("");
   const [setFilter, setSetFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
@@ -31,6 +77,8 @@ export function Cards() {
     [data.cards],
   );
   const allTags = useMemo(() => [...new Set(live.flatMap(cardTags))].sort(), [live]);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
+  const registerName: RegisterName = (r) => shared(`register.${r}`);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -44,6 +92,7 @@ export function Cards() {
 
   const count = shown.length;
   const index = count === 0 ? -1 : Math.min(selected, count - 1);
+  const filtered = query.trim() !== "" || setFilter !== "" || tagFilter !== "";
 
   const move = (delta: number) => {
     if (count === 0) return;
@@ -74,75 +123,188 @@ export function Cards() {
   });
 
   useEffect(() => {
-    document.querySelector('.card-row[data-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    document.querySelector('.cl-row[data-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [index]);
 
-  if (!ready) return <h1>Thẻ</h1>;
+  const clearFilters = () => {
+    setQuery("");
+    setSetFilter("");
+    setTagFilter("");
+    setSelected(0);
+  };
+
+  if (!data.ready) {
+    return (
+      <div class="cl">
+        <div class="page-head"><h1>{t("list.title")}</h1></div>
+        {data.error ? (
+          <div class="state state-error" role="alert">
+            <span class="state-icon"><IconAlert /></span>
+            <p class="state-title">{t("list.errorTitle")}</p>
+            <p class="state-text">{t("list.errorText")}</p>
+            <div class="state-actions">
+              <button type="button" class="btn-primary" onClick={() => app.changed()}>{t("list.retry")}</button>
+            </div>
+          </div>
+        ) : (
+          <div class="state state-loading" role="status">
+            <span class="spinner" aria-hidden="true" />
+            <p class="state-text">{t("list.loading")}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const now = app.now();
 
   return (
-    <div>
-      <h1>Thẻ ({live.length})</h1>
-      <div class="toolbar">
-        <input
-          ref={searchRef}
-          class="grow"
-          type="search"
-          placeholder="Tìm từ hoặc nghĩa (/)"
-          aria-label="Tìm thẻ"
-          value={query}
-          onInput={(e) => {
-            setQuery(e.currentTarget.value);
-            setSelected(0);
-          }}
-        />
-        <select
-          aria-label="Lọc theo bộ"
-          value={setFilter}
-          onChange={(e) => {
-            setSetFilter(e.currentTarget.value);
-            setSelected(0);
-          }}
-        >
-          <option value="">Mọi bộ</option>
-          {liveSets.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Lọc theo tag"
-          value={tagFilter}
-          onChange={(e) => {
-            setTagFilter(e.currentTarget.value);
-            setSelected(0);
-          }}
-        >
-          <option value="">Mọi tag</option>
-          {allTags.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
+    <div class="cl">
+      <div class="page-head">
+        <h1>{t("list.title")}</h1>
+        <span class="chip" aria-live="polite">{t("list.count", { shown: count, total: live.length })}</span>
       </div>
-      {count === 0 ? (
-        <p class="muted">{live.length === 0 ? "Chưa có thẻ nào. Hãy thêm từ ở mục Thêm." : "Không có thẻ phù hợp."}</p>
+      {data.error ? (
+        <div class="notice notice-warn" role="alert">
+          <IconAlert />
+          <span>{t("list.errorBanner")}</span>
+        </div>
+      ) : null}
+      {live.length > 0 ? (
+        <div class="cl-toolbar">
+          <div class="cl-search">
+            <IconSearch />
+            <input
+              ref={searchRef}
+              type="search"
+              placeholder={t("list.search")}
+              aria-label={t("list.searchAria")}
+              value={query}
+              onInput={(e) => {
+                setQuery(e.currentTarget.value);
+                setSelected(0);
+              }}
+            />
+            <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+          </div>
+          <select
+            aria-label={t("list.filterSet")}
+            value={setFilter}
+            onChange={(e) => {
+              setSetFilter(e.currentTarget.value);
+              setSelected(0);
+            }}
+          >
+            <option value="">{t("list.allSets")}</option>
+            {liveSets.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label={t("list.filterTag")}
+            value={tagFilter}
+            onChange={(e) => {
+              setTagFilter(e.currentTarget.value);
+              setSelected(0);
+            }}
+          >
+            <option value="">{t("list.allTags")}</option>
+            {allTags.map((tg) => (
+              <option key={tg} value={tg}>{tagLabel(tg, t, registerName, locale)}</option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      {live.length === 0 ? (
+        <div class="state state-empty">
+          <span class="state-icon"><IconInbox /></span>
+          <p class="state-title">{t("list.emptyTitle")}</p>
+          <p class="state-text">{t("list.emptyText")}</p>
+          <div class="state-actions">
+            <a class="btn btn-primary" href={href({ page: "add" })}>
+              <IconAdd />
+              {t("list.emptyAction")}
+            </a>
+          </div>
+        </div>
+      ) : count === 0 ? (
+        <div class="state state-empty">
+          <span class="state-icon"><IconSearch /></span>
+          <p class="state-title">{t("list.noMatchTitle")}</p>
+          <p class="state-text">{t("list.noMatchText")}</p>
+          {filtered ? (
+            <div class="state-actions">
+              <button type="button" onClick={clearFilters}>{t("list.clearFilters")}</button>
+            </div>
+          ) : null}
+        </div>
       ) : (
-        <ul class="card-list">
-          {shown.map((c, i) => (
-            <li key={c.id}>
-              <a class="card-row" href={href({ page: "card", id: c.id })} data-selected={i === index ? "true" : "false"}>
-                <span class="hw">
-                  {c.data && REGISTER_ICON[c.data.register] ? `${REGISTER_ICON[c.data.register]} ` : ""}
-                  {c.headword}
-                </span>
-                <span class="meta">
-                  {c.status === "pending" ? <span class="badge badge-pending">Đang chờ</span> : null}
-                  <span>{dueLabel(c)}</span>
-                </span>
-                {c.data?.meaningVi ? <span class="mean">{c.data.meaningVi}</span> : null}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul class="cl-list">
+            {shown.map((c, i) => (
+              <CardRow
+                key={c.id}
+                card={c}
+                selected={i === index}
+                due={c.schedules.recognition.due <= now}
+                dateText={dateFormat.format(new Date(c.schedules.recognition.due))}
+                t={t}
+                registerName={registerName}
+              />
+            ))}
+          </ul>
+          <p class="cl-hints kbd-hint text-sm muted">
+            <span><kbd>J</kbd> <kbd>K</kbd> {t("list.hintMove")}</span>
+            <span><kbd>Enter</kbd> {t("list.hintOpen")}</span>
+            <span><kbd>/</kbd> {t("list.hintSearch")}</span>
+          </p>
+        </>
       )}
     </div>
+  );
+}
+
+function CardRow({
+  card,
+  selected,
+  due,
+  dateText,
+  t,
+  registerName,
+}: {
+  card: Card;
+  selected: boolean;
+  due: boolean;
+  dateText: string;
+  t: T;
+  registerName: RegisterName;
+}) {
+  const reg = card.data?.register;
+  return (
+    <li>
+      <a class="cl-row" href={href({ page: "card", id: card.id })} data-selected={selected ? "true" : "false"}>
+        <span class="cl-main">
+          {reg && reg !== "unclassified" ? (
+            <span class={`reg-mark reg-${reg}`} title={registerName(reg)}>
+              <span aria-hidden="true">{REGISTER_ICON[reg]}</span>
+              <span class="sr-only">{registerName(reg)}</span>
+            </span>
+          ) : null}
+          <span class="cl-hw">{card.headword}</span>
+          {card.data?.partOfSpeech ? <span class="tag">{card.data.partOfSpeech}</span> : null}
+        </span>
+        <span class="cl-meta">
+          {card.status === "pending" ? (
+            <span class="chip chip-warn">{t("list.pending")}</span>
+          ) : due ? (
+            <span class="chip chip-accent">{t("list.dueNow")}</span>
+          ) : (
+            <span class="text-sm muted">{t("list.due", { date: dateText })}</span>
+          )}
+          <IconChevronRight class="cl-chev" />
+        </span>
+        {card.data?.meaningVi ? <span class="cl-mean">{card.data.meaningVi}</span> : null}
+      </a>
+    </li>
   );
 }
