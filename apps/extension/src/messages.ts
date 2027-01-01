@@ -8,6 +8,7 @@ import {
   type LookupErrorKind,
   type LookupResult,
   type Settings,
+  type SyncErrorKind,
 } from "@english-tool/core";
 
 /** Last size the user resized the lookup popup to. Per device, so not part of synced Settings. */
@@ -22,6 +23,16 @@ export const MAX_IMPORT_CHARS = 20_000_000;
 
 /** Result of checking the stored Gemini key with a tiny test lookup. */
 export type GeminiStatus = "ok" | LookupErrorKind;
+
+/**
+ * Google account / Drive sync state for extension pages. Only these fields ever leave the
+ * background: the sync meta also holds the Gemini key, and tokens never leave it.
+ */
+export interface AuthStatus {
+  signedIn: boolean;
+  lastSyncAt: number | null;
+  lastError: SyncErrorKind | null;
+}
 
 /** Messages from content scripts / extension pages to the background. Validated in the router. */
 export const RequestSchema = z.discriminatedUnion("type", [
@@ -50,6 +61,10 @@ export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("import"), json: z.string().max(MAX_IMPORT_CHARS) }),
   z.object({ type: z.literal("stats") }),
   z.object({ type: z.literal("open-original-pdf") }),
+  z.object({ type: z.literal("auth-status") }),
+  z.object({ type: z.literal("sign-in") }),
+  z.object({ type: z.literal("sign-out") }),
+  z.object({ type: z.literal("sync-now") }),
 ]);
 
 /** Requests that change settings, secrets or the whole collection: never accepted from a content script. */
@@ -66,6 +81,10 @@ export const PRIVILEGED_TYPES: ReadonlySet<Request["type"]> = new Set([
   "import",
   "stats",
   "open-original-pdf",
+  "auth-status",
+  "sign-in",
+  "sign-out",
+  "sync-now",
 ]);
 
 /**
@@ -101,6 +120,10 @@ interface ResponseMap {
   import: { cards: number; sets: number };
   stats: { total: number; pending: number; hasKey: boolean };
   "open-original-pdf": { url: string };
+  "auth-status": AuthStatus;
+  "sign-in": AuthStatus;
+  "sign-out": AuthStatus;
+  "sync-now": AuthStatus;
 }
 
 export interface ErrorResponse {

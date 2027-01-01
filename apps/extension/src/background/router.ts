@@ -18,6 +18,7 @@ import {
 import {
   PRIVILEGED_TYPES,
   RequestSchema,
+  isErrorResponse,
   type CardSummary,
   type ErrorResponse,
   type GeminiStatus,
@@ -26,6 +27,7 @@ import {
 import type { Lock } from "./lock";
 import { allowOriginalPdf } from "./pdf";
 import { getGeminiKey, setGeminiKey } from "./storage";
+import type { SyncService } from "./sync";
 import { getPopupSize, setPopupSize } from "./ui-prefs";
 
 export interface RouterDeps {
@@ -37,6 +39,8 @@ export interface RouterDeps {
   lookupDeps: LookupDeps;
   /** Called after a pending card is saved or a key is added (kicks off background enrichment). */
   onPendingSaved: () => void;
+  /** Google sign-in and Drive sync; `scheduleSync()` runs after every request that changes synced data. */
+  sync: SyncService;
 }
 
 interface Sender {
@@ -64,6 +68,22 @@ function backupFileName(now: number): string {
   return `english-tool-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
+/** Requests whose success changes cards, sets, settings or the Gemini key (all synced). */
+const SYNCED_CHANGES: ReadonlySet<Request["type"]> = new Set([
+  "save",
+  "set-productive",
+  "save-settings",
+  "set-gemini-key",
+  "create-set",
+  "rename-set",
+  "delete-set",
+  "import",
+]);
+
+function scheduleSync(deps: RouterDeps): void {
+  deps.sync.scheduleSync().catch(() => console.error("[english-tool] sync schedule failed"));
+}
+
 async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<unknown> {
   const now = Date.now();
   const { repo, lock } = deps;
@@ -71,7 +91,8 @@ async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<u
     case "lookup": {
       // Network first (no lock held), then the short card write under the lock.
       const result = await lookup({ text: req.text, context: req.context }, deps.lookupDeps);
-      await lock(() => applyLookupLapse(repo, result, Date.now()));
+      const lapsed = await lock(() => applyLookupLapse(repo, result, Date.now()));
+      if (lapsed) scheduleSync(deps); // a re-lookup lapsed a reviewed card's schedule
       return result;
     }
     case "save": {
@@ -147,6 +168,14 @@ async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<u
       const pdf = tabId === undefined || !sender.url ? null : await allowOriginalPdf(tabId, sender.url);
       return pdf ? { url: pdf.href } : ({ error: "invalid-request" } satisfies ErrorResponse);
     }
+    case "auth-status":
+      return deps.sync.status();
+    case "sign-in":
+      return deps.sync.signIn();
+    case "sign-out":
+      return deps.sync.signOut();
+    case "sync-now":
+      return deps.sync.syncNow();
   }
 }
 
@@ -164,7 +193,12 @@ export function registerRouter(deps: RouterDeps): void {
       return false;
     }
     handle(parsed.data, sender, deps)
-      .then(sendResponse)
+      .then((res: unknown) => {
+        if (SYNCED_CHANGES.has(parsed.data.type) && !isErrorResponse(res)) {
+          scheduleSync(deps);
+        }
+        sendResponse(res);
+      })
       .catch((e: unknown) => {
         const error: ErrorResponse["error"] = isLookupError(e) ? e.kind : "internal";
         console.error(`[english-tool] ${parsed.data.type} failed: ${error}`);

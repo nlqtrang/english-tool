@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { CardSet, DisplayMode, LookupTrigger, Settings } from "@english-tool/core";
-import { isErrorResponse, MAX_IMPORT_CHARS, send, type GeminiStatus, type Request, type ResponseOf } from "../../messages";
+import type { CardSet, DisplayMode, LookupTrigger, Settings, SyncErrorKind } from "@english-tool/core";
+import {
+  isErrorResponse,
+  MAX_IMPORT_CHARS,
+  send,
+  type AuthStatus,
+  type GeminiStatus,
+  type Request,
+  type ResponseOf,
+} from "../../messages";
 
 const API_KEY_URL = "https://aistudio.google.com/app/apikey";
 
@@ -19,6 +27,144 @@ const GEMINI_STATUS_TEXT: Record<GeminiStatus, { text: string; tone: "ok" | "war
   offline: { text: "Không kết nối được tới Gemini. Kiểm tra mạng rồi bấm Kiểm tra lại.", tone: "warn" },
   "bad-response": { text: "Gemini trả về kết quả lạ. Thử lại sau.", tone: "warn" },
 };
+
+const SYNC_ERROR_TEXT: Record<SyncErrorKind, string> = {
+  "signed-out": "Chưa đăng nhập",
+  reauth: "Cần đăng nhập lại",
+  offline: "Lỗi đồng bộ: không có kết nối mạng. Sẽ thử lại sau.",
+  "drive-error": "Lỗi đồng bộ: Google Drive đang gặp sự cố. Thử lại sau.",
+  "bad-file": "Lỗi đồng bộ: file trên Drive không đọc được",
+};
+
+/** How often the open options page re-reads the sync status (background syncs run on alarms). */
+const STATUS_POLL_MS = 15_000;
+
+function relativeTime(at: number, now: number): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return "vừa xong";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} phút trước`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} giờ trước`;
+  return `${Math.floor(h / 24)} ngày trước`;
+}
+
+type AccountBusy = "sign-in" | "sign-out" | "sync" | null;
+
+function AccountSection() {
+  const [status, setStatus] = useState<AuthStatus | null>(null);
+  const [busy, setBusy] = useState<AccountBusy>(null);
+  const [message, setMessage] = useState<{ text: string; tone: "ok" | "danger" } | null>(null);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const refresh = () => {
+      setNow(Date.now());
+      void call({ type: "auth-status" })
+        .then(setStatus)
+        .catch(() => undefined);
+    };
+    refresh();
+    const id = setInterval(refresh, STATUS_POLL_MS);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
+  const act = async (kind: Exclude<AccountBusy, null>) => {
+    setBusy(kind);
+    setMessage(null);
+    try {
+      const next = await call({ type: kind === "sync" ? "sync-now" : kind });
+      setStatus(next);
+      if (kind === "sign-in" && !next.signedIn) setMessage({ text: "Đăng nhập không thành công.", tone: "danger" });
+      if (kind === "sign-out") setMessage({ text: "Đã đăng xuất. Thẻ vẫn còn trên máy này.", tone: "ok" });
+    } catch {
+      setMessage({ text: "Có lỗi xảy ra. Thử lại sau.", tone: "danger" });
+    } finally {
+      setNow(Date.now());
+      setBusy(null);
+    }
+  };
+
+  const signInButton = (label: string) => (
+    <button type="button" class="btn btn-primary" disabled={busy !== null} onClick={() => void act("sign-in")}>
+      {busy === "sign-in" ? "Đang đăng nhập…" : label}
+    </button>
+  );
+  const signOutButton = (
+    <button type="button" class="btn" disabled={busy !== null} onClick={() => void act("sign-out")}>
+      Đăng xuất
+    </button>
+  );
+
+  let body;
+  if (!status) {
+    body = <p class="muted">Đang tải…</p>;
+  } else if (status.lastError === "reauth") {
+    body = (
+      <>
+        <p class="danger" role="status">
+          <b>Cần đăng nhập lại</b> để tiếp tục đồng bộ. Thẻ trên máy này vẫn còn nguyên.
+        </p>
+        <div class="row">
+          {signInButton("Đăng nhập lại")}
+          {status.signedIn ? signOutButton : null}
+        </div>
+      </>
+    );
+  } else if (!status.signedIn) {
+    body = (
+      <>
+        <p class="muted">
+          Đăng nhập để đồng bộ thẻ với ứng dụng ôn tập (máy tính và điện thoại) qua Google Drive của bạn. Dữ liệu nằm
+          trong thư mục ẩn của ứng dụng trên Drive, chỉ English Tool đọc được.
+        </p>
+        <div class="row">{signInButton("Đăng nhập")}</div>
+      </>
+    );
+  } else {
+    let line: string;
+    let tone: "muted" | "danger" = "muted";
+    if (busy === "sync") line = "Đang đồng bộ…";
+    else if (status.lastError) {
+      line = SYNC_ERROR_TEXT[status.lastError];
+      tone = "danger";
+    } else if (status.lastSyncAt !== null) line = `Đồng bộ lần cuối: ${relativeTime(status.lastSyncAt, now)}`;
+    else line = "Chưa đồng bộ lần nào.";
+    body = (
+      <>
+        <p>Đã đăng nhập. Thẻ được đồng bộ qua Google Drive của bạn.</p>
+        <p class={`small ${tone}`} role="status" aria-live="polite">
+          {line}
+          {status.lastError && status.lastSyncAt !== null ? (
+            <span class="muted"> · Lần cuối thành công: {relativeTime(status.lastSyncAt, now)}</span>
+          ) : null}
+        </p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" disabled={busy !== null} onClick={() => void act("sync")}>
+            Đồng bộ ngay
+          </button>
+          {signOutButton}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <section class="card stack" aria-labelledby="sec-account">
+      <h2 id="sec-account">Tài khoản Google</h2>
+      {body}
+      {message ? (
+        <p class={`small ${message.tone}`} role="status">
+          {message.text}
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 function GeminiSection() {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
@@ -406,6 +552,7 @@ export function App() {
       <header class="stack">
         <h1>English Tool — Cài đặt</h1>
       </header>
+      <AccountSection />
       <GeminiSection />
       {settings ? (
         <>

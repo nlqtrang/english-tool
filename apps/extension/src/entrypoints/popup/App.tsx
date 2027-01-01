@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { WEB_APP_URL } from "@english-tool/core";
 import { viewerUrl } from "../../background/pdf";
 import { isErrorResponse, send } from "../../messages";
 
@@ -63,7 +64,16 @@ export function App() {
         </button>
       ) : null}
       <div class="row">
-        <button type="button" class="btn" style={{ flex: 1 }} disabled title="Có trong bản tiếp theo">
+        <button
+          type="button"
+          class="btn"
+          style={{ flex: 1 }}
+          onClick={() => {
+            // Fixed URL from core config; reviews sync back once signed in on both sides.
+            void browser.tabs.create({ url: WEB_APP_URL });
+            window.close();
+          }}
+        >
           Ôn tập
         </button>
         <button

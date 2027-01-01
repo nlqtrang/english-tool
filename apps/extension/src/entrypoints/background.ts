@@ -4,6 +4,7 @@ import { createLock } from "../background/lock";
 import { forgetOriginalPdfAllow, installPdfRedirect } from "../background/pdf";
 import { registerRouter } from "../background/router";
 import { extensionStore, getGeminiKey, lockStorageToTrustedContexts } from "../background/storage";
+import { SYNC_PULL_ALARM, SYNC_PUSH_ALARM, createSyncService } from "../background/sync";
 import type { CommandMessage } from "../messages";
 
 export default defineBackground(() => {
@@ -17,9 +18,15 @@ export default defineBackground(() => {
   // Bound: calling an unbound `fetch` as a method throws "Illegal invocation".
   const fetchFn = fetch.bind(globalThis);
   const lookupDeps: LookupDeps = { fetchFn, getApiKey: getGeminiKey, cache: kv };
-  const enrich = () => void enrichAllPending(repo, { fetchFn, getApiKey: getGeminiKey, lock });
+  // Enrichment and sync trigger each other: enriched cards are pushed, pending cards that
+  // arrive through a sync (or a key that does) are enriched.
+  const enrich = () =>
+    void enrichAllPending(repo, { fetchFn, getApiKey: getGeminiKey, lock })
+      .then((done) => (done > 0 ? sync.scheduleSync() : undefined))
+      .catch(() => console.error("[english-tool] enrichment or sync schedule failed"));
+  const sync = createSyncService({ repo, kv, lock, onSynced: enrich });
 
-  registerRouter({ repo, kv, lock, lookupDeps, onPendingSaved: enrich });
+  registerRouter({ repo, kv, lock, lookupDeps, onPendingSaved: enrich, sync });
 
   // Pending cards: retry on every service-worker wake and every 15 minutes. The alarm is only
   // created when missing — re-creating it on each wake would restart its countdown forever.
@@ -29,7 +36,14 @@ export default defineBackground(() => {
   });
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === ENRICH_ALARM) enrich();
+    // Skipped inside while signed out or waiting for re-sign-in.
+    if (alarm.name === SYNC_PUSH_ALARM || alarm.name === SYNC_PULL_ALARM) void sync.syncAuto();
   });
+
+  // Drive sync: pull on browser start and every 15 minutes; pushes are debounced through the
+  // sync-push alarm (see router). Like the enrich alarm, the pull alarm is only created when missing.
+  void sync.ensurePullAlarm().catch(() => console.error("[english-tool] sync alarm failed"));
+  browser.runtime.onStartup.addListener(() => void sync.syncAuto());
 
   browser.tabs.onRemoved.addListener((tabId) => void forgetOriginalPdfAllow(tabId));
 
