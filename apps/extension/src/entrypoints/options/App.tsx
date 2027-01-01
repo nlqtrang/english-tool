@@ -91,9 +91,12 @@ function GeminiSection() {
         <button class="btn btn-primary" type="submit" disabled={!draft.trim() || status === "checking"}>
           Lưu
         </button>
-        <a class="btn" href={API_KEY_URL} target="_blank" rel="noreferrer noopener">
-          Lấy key miễn phí
-        </a>
+        {/* Only for first-time setup; the 3-step guide above keeps the link once a key exists. */}
+        {hasKey === false ? (
+          <a class="btn" href={API_KEY_URL} target="_blank" rel="noreferrer noopener">
+            Lấy key miễn phí
+          </a>
+        ) : null}
       </form>
       <div class="row small" role="status" aria-live="polite">
         {status === "checking" ? <span class="muted">Đang kiểm tra key…</span> : null}
