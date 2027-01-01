@@ -99,7 +99,8 @@ function GeminiSection() {
     <section class="card-section">
       <h2>Gemini key</h2>
       <p class="muted">
-        Key chỉ lưu trên thiết bị này{geminiKey ? " (đã có key)" : ""}. Không có key vẫn tra từ được bằng từ điển miễn phí.
+        Key được lưu trên thiết bị này và đồng bộ qua Google Drive của bạn khi bạn đăng nhập
+        {geminiKey ? " (đã có key)" : ""}. Không có key vẫn tra từ được bằng từ điển miễn phí.
       </p>
       <label for="gemini-key">API key</label>
       <input

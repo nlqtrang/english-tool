@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { href, type Route } from "../router";
+import { relativeTime, useNow, useSyncStatus, type SyncStatus as SyncStatusValue } from "../sync/runner";
 import { ToastHost } from "./Toast";
 
 const NAV: { label: string; icon: string; route: Route; pages: Route["page"][] }[] = [
@@ -10,9 +11,29 @@ const NAV: { label: string; icon: string; route: Route; pages: Route["page"][] }
   { label: "Cài đặt", icon: "⚙", route: { page: "settings" }, pages: ["settings"] },
 ];
 
-/** Task 10 fills this slot with the sync status. */
+function syncLabel(s: SyncStatusValue, now: number): string {
+  switch (s.state) {
+    case "signed-out":
+      return "Chưa đăng nhập";
+    case "syncing":
+      return "Đang đồng bộ…";
+    case "ok":
+      return `Đã đồng bộ · ${relativeTime(s.at, now)}`;
+    case "error":
+      return s.error === "reauth" ? "Cần đăng nhập lại" : "Lỗi đồng bộ";
+  }
+}
+
+/** Top-bar sync status; links to the account section in Settings. */
 function SyncStatus() {
-  return <span class="sync-status" />;
+  const status = useSyncStatus();
+  const now = useNow(30_000, Date.now);
+  const tone = status.state === "error" ? " sync-status-bad" : "";
+  return (
+    <a class={`sync-status${tone}`} href={href({ page: "settings" })}>
+      {syncLabel(status, now)}
+    </a>
+  );
 }
 
 export function Layout({ route, children }: { route: Route; children: ComponentChildren }) {
