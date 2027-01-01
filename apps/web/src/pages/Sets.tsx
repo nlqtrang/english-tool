@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { href } from "../router";
 import { useApp, useData } from "../state/app";
 import { showToast } from "../ui/Toast";
-import { useShortcuts } from "../ui/shortcuts";
+import { REPEATABLE_NAV_KEYS, useShortcuts } from "../ui/shortcuts";
 import { setsStrings } from "./sets-strings";
 import "./sets.css";
 
@@ -106,6 +106,7 @@ export function Sets() {
       D: removeCurrent,
     },
     data.ready,
+    REPEATABLE_NAV_KEYS,
   );
 
   if (!data.ready) {

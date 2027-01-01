@@ -10,12 +10,13 @@ import { settingsStrings } from "./strings";
 
 /**
  * Account shortcuts: `keys` are KeyboardEvent.key values (both cases where Shift must not
- * matter), `label` is what the kbd hints and the shortcut table show.
+ * matter), `label` is what the kbd hints and the shortcut table show. `shift` requires the
+ * Shift key itself, so Caps Lock + O does not count as Shift+O.
  */
 export const ACCOUNT_KEYS = {
-  signIn: { keys: ["g", "G"], label: "G" },
-  syncNow: { keys: ["s", "S"], label: "S" },
-  signOut: { keys: ["O"], label: "Shift+O" },
+  signIn: { keys: ["g", "G"], label: "G", shift: false },
+  syncNow: { keys: ["s", "S"], label: "S", shift: false },
+  signOut: { keys: ["o", "O"], label: "Shift+O", shift: true },
 } as const;
 
 type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile";
@@ -37,9 +38,18 @@ function Pending({ text }: { text: string }) {
 }
 
 /** Only the actions available right now get a key, so an unavailable one does not eat it. */
-function shortcutMap(entries: [readonly string[], () => void, boolean][]): Record<string, () => void> {
-  const map: Record<string, () => void> = {};
-  for (const [keys, fn, enabled] of entries) if (enabled) for (const key of keys) map[key] = fn;
+function shortcutMap(
+  entries: [{ keys: readonly string[]; shift: boolean }, () => void, boolean][],
+): Record<string, (e: KeyboardEvent) => void> {
+  const map: Record<string, (e: KeyboardEvent) => void> = {};
+  for (const [{ keys, shift }, fn, enabled] of entries) {
+    if (!enabled) continue;
+    for (const key of keys) {
+      map[key] = (e) => {
+        if (!shift || e.shiftKey) fn();
+      };
+    }
+  }
   return map;
 }
 
@@ -94,9 +104,9 @@ export function Account() {
 
   useShortcuts(
     shortcutMap([
-      [ACCOUNT_KEYS.signIn.keys, () => void signIn(), canSignIn],
-      [ACCOUNT_KEYS.syncNow.keys, () => void syncNow(), canSyncNow],
-      [ACCOUNT_KEYS.signOut.keys, () => void signOut(), canSignOut],
+      [ACCOUNT_KEYS.signIn, () => void signIn(), canSignIn],
+      [ACCOUNT_KEYS.syncNow, () => void syncNow(), canSyncNow],
+      [ACCOUNT_KEYS.signOut, () => void signOut(), canSignOut],
     ]),
   );
 
