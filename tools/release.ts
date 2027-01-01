@@ -42,9 +42,10 @@ const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const positional = args.filter((a) => a !== "--dry-run");
 const version = positional[0];
-if (positional.length !== 1 || version === undefined || !/^\d+\.\d+\.\d+$/.test(version)) {
+if (positional.length !== 1 || version === undefined || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
   fail("usage: pnpm release X.Y.Z [--dry-run]");
 }
+if (version.split(".").some((p) => Number(p) > 65535)) fail("each version part must be at most 65535 (Chrome manifest limit)");
 const tag = `v${version}`;
 
 const pkgText = readFileSync(EXT_PKG, "utf8");
