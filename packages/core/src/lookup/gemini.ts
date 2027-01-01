@@ -98,11 +98,15 @@ const GeminiEnvelope = z.object({
     .min(1),
 });
 
+/** A slow Gemini answer falls back instead of leaving the popup loading for minutes. */
+export const GEMINI_TIMEOUT_MS = 12_000;
+
 export async function geminiLookup(input: LookupInput, apiKey: string, fetchFn: typeof fetch): Promise<LookupResult> {
   let res: Response;
   try {
     res = await fetchFn(ENDPOINT, {
       method: "POST",
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: buildPrompt(input) }] }],
@@ -110,7 +114,7 @@ export async function geminiLookup(input: LookupInput, apiKey: string, fetchFn: 
       }),
     });
   } catch {
-    throw new LookupError("offline", "Gemini request failed (network)");
+    throw new LookupError("offline", "Gemini request failed (network or timeout)");
   }
   if (res.status === 400 || res.status === 401 || res.status === 403) {
     throw new LookupError("invalid-key", `Gemini rejected the request (HTTP ${res.status})`);

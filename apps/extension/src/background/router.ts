@@ -10,11 +10,21 @@ import {
   renameSet,
   saveCapture,
   setProductive,
+  type Card,
   type CardRepository,
   type KeyValueStore,
   type LookupDeps,
 } from "@english-tool/core";
-import { PRIVILEGED_TYPES, RequestSchema, type ErrorResponse, type GeminiStatus, type Request } from "../messages";
+import {
+  PRIVILEGED_TYPES,
+  RequestSchema,
+  type CardSummary,
+  type ErrorResponse,
+  type GeminiStatus,
+  type Request,
+} from "../messages";
+import type { Lock } from "./lock";
+import { allowOriginalPdf } from "./pdf";
 import { getGeminiKey, setGeminiKey } from "./storage";
 import { getPopupSize, setPopupSize } from "./ui-prefs";
 
@@ -22,10 +32,19 @@ export interface RouterDeps {
   repo: CardRepository;
   /** Device-local UI preferences (popup size). */
   kv: KeyValueStore;
+  /** Serializes multi-step card writes with each other and with enrichment. */
+  lock: Lock;
   lookupDeps: LookupDeps;
   /** Called after a pending card is saved or a key is added (kicks off background enrichment). */
   onPendingSaved: () => void;
 }
+
+interface Sender {
+  url?: string;
+  tab?: { id?: number };
+}
+
+const summary = (card: Card): CardSummary => ({ id: card.id, productive: card.productive, status: card.status });
 
 /** Checks the stored key with a tiny real lookup (bypassing cache and fallback). */
 async function testGemini(deps: RouterDeps): Promise<GeminiStatus> {
@@ -45,26 +64,29 @@ function backupFileName(now: number): string {
   return `english-tool-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
-async function handle(req: Request, deps: RouterDeps): Promise<unknown> {
+async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<unknown> {
   const now = Date.now();
-  const { repo } = deps;
+  const { repo, lock } = deps;
   switch (req.type) {
     case "lookup": {
+      // Network first (no lock held), then the short card write under the lock.
       const result = await lookup({ text: req.text, context: req.context }, deps.lookupDeps);
-      await applyLookupLapse(repo, result, now);
+      await lock(() => applyLookupLapse(repo, result, Date.now()));
       return result;
     }
     case "save": {
-      const out = await saveCapture(repo, req.capture, req.result, now);
+      const out = await lock(() => saveCapture(repo, req.capture, req.result, now));
       if (out.card.status === "pending") deps.onPendingSaved();
-      return out;
+      return { card: summary(out.card), created: out.created };
     }
     case "set-productive":
-      return setProductive(repo, req.cardId, req.on, now);
+      return summary(await lock(() => setProductive(repo, req.cardId, req.on, now)));
     case "get-settings":
       return repo.getSettings();
-    case "find-card":
-      return (await repo.findByKey(req.headword, req.senseKey)) ?? null;
+    case "find-card": {
+      const card = await repo.findByKey(req.headword, req.senseKey);
+      return card ? { ...summary(card), hasSentence: card.contexts.some((c) => c.sentence === req.sentence) } : null;
+    }
     case "open-options":
       // Content scripts cannot call openOptionsPage themselves.
       await browser.runtime.openOptionsPage();
@@ -75,15 +97,16 @@ async function handle(req: Request, deps: RouterDeps): Promise<unknown> {
       await setPopupSize(deps.kv, req.size);
       return { ok: true };
 
-    case "save-settings": {
-      const sets = await repo.allSets();
-      const active = req.settings.activeSetId;
-      // Never point at a set that doesn't exist (or was deleted).
-      const valid = active === null || sets.some((s) => s.id === active && s.deletedAt === null);
-      const settings = { ...req.settings, activeSetId: valid ? active : null };
-      await repo.putSettings(settings);
-      return settings;
-    }
+    case "save-settings":
+      return lock(async () => {
+        const sets = await repo.allSets();
+        const active = req.settings.activeSetId;
+        // Never point at a set that doesn't exist (or was deleted).
+        const valid = active === null || sets.some((s) => s.id === active && s.deletedAt === null);
+        const settings = { ...req.settings, activeSetId: valid ? active : null };
+        await repo.putSettings(settings);
+        return settings;
+      });
     case "set-gemini-key": {
       await setGeminiKey(req.key);
       const status = await testGemini(deps);
@@ -97,29 +120,38 @@ async function handle(req: Request, deps: RouterDeps): Promise<unknown> {
     case "list-sets":
       return (await repo.allSets()).filter((s) => s.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt);
     case "create-set":
-      return createSet(repo, req.name, now);
+      return lock(() => createSet(repo, req.name, now));
     case "rename-set":
-      return renameSet(repo, req.id, req.name, now);
+      return lock(() => renameSet(repo, req.id, req.name, now));
     case "delete-set":
-      await deleteSet(repo, req.id, now);
+      await lock(() => deleteSet(repo, req.id, now));
       return { ok: true };
     case "export":
       return { json: await exportBackup(repo, now), fileName: backupFileName(now) };
     case "import":
       try {
-        return await importBackup(repo, req.json, now);
+        return await lock(() => importBackup(repo, req.json, now));
       } catch {
         return { error: "invalid-file" } satisfies ErrorResponse;
       }
     case "stats": {
       const live = (await repo.all()).filter((c) => c.deletedAt === null);
-      return { total: live.length, pending: live.filter((c) => c.status === "pending").length };
+      return {
+        total: live.length,
+        pending: live.filter((c) => c.status === "pending").length,
+        hasKey: (await getGeminiKey()) !== null,
+      };
+    }
+    case "open-original-pdf": {
+      const tabId = sender.tab?.id;
+      const pdf = tabId === undefined || !sender.url ? null : await allowOriginalPdf(tabId, sender.url);
+      return pdf ? { url: pdf.href } : ({ error: "invalid-request" } satisfies ErrorResponse);
     }
   }
 }
 
 /** True when the message comes from one of our own extension pages (not a content script). */
-function fromExtensionPage(sender: { url?: string }): boolean {
+function fromExtensionPage(sender: Sender): boolean {
   return sender.url?.startsWith(browser.runtime.getURL("/")) ?? false;
 }
 
@@ -131,7 +163,7 @@ export function registerRouter(deps: RouterDeps): void {
       sendResponse({ error: "invalid-request" } satisfies ErrorResponse);
       return false;
     }
-    handle(parsed.data, deps)
+    handle(parsed.data, sender, deps)
       .then(sendResponse)
       .catch((e: unknown) => {
         const error: ErrorResponse["error"] = isLookupError(e) ? e.kind : "internal";

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CSSProperties, JSX } from "preact";
-import { MODES, type Card, type DisplayMode, type FieldId, type LookupResult } from "@english-tool/core";
-import { toCapture, type SelectionInfo } from "../capture/selection";
-import { isErrorResponse, send, type ErrorResponse, type PopupSize } from "../messages";
+import { MODES, type DisplayMode, type FieldId, type LookupResult } from "@english-tool/core";
+import { toCapture, type CaptureSource, type SelectionInfo } from "../capture/selection";
+import { isErrorResponse, send, type CardSummary, type ErrorResponse, type PopupSize } from "../messages";
 import { Field } from "./fields";
 import { DEFAULT_WIDTH, ESTIMATED_HEIGHT, GAP, placePopup, type Size } from "./position";
 
@@ -16,7 +16,17 @@ type LookupState =
   | { status: "done"; result: LookupResult }
   | { status: "error"; error: ErrorResponse["error"] };
 
-type SaveState = { status: "idle" | "saving" | "failed" } | { status: "saved"; card: Card; existed: boolean };
+/**
+ * existing: a card with this identity exists but not with this sentence — Save adds the sentence.
+ * saved: nothing left to save here; `label` says why (new card, sentence added, already there).
+ */
+type SaveState =
+  | { status: "idle" | "saving" | "failed" }
+  | { status: "existing"; card: CardSummary }
+  | { status: "saved"; card: CardSummary; label: string };
+
+const ADDED_LABEL = "Đã thêm câu ✓";
+const ALREADY_LABEL = "Đã có trong bộ thẻ";
 
 const ERROR_TEXT: Record<ErrorResponse["error"], string> = {
   offline: "Không tra được (mất mạng hoặc dịch vụ bận). Bạn vẫn có thể lưu — nghĩa sẽ được bổ sung sau.",
@@ -35,6 +45,8 @@ export interface LookupPopupProps {
   tooLong: boolean;
   /** Size from the user's last resize; null → default width and content height. */
   savedSize: PopupSize | null;
+  /** Source recorded with a save (the PDF viewer reports the PDF, not itself). */
+  source: () => CaptureSource;
   onClose: () => void;
   /** Called with each successful lookup so the save shortcut can reuse it. */
   onResult: (result: LookupResult) => void;
@@ -136,7 +148,7 @@ function usePopupFrame(info: SelectionInfo, initialMode: DisplayMode, savedSize:
   return { panel, style, startDrag };
 }
 
-export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, onClose, onResult, onToast }: LookupPopupProps): JSX.Element {
+export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, source, onClose, onResult, onToast }: LookupPopupProps): JSX.Element {
   const [mode, setMode] = useState<DisplayMode>(initialMode);
   const [lookup, setLookup] = useState<LookupState>({ status: "loading" });
   const [save, setSave] = useState<SaveState>({ status: "idle" });
@@ -169,8 +181,9 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, onClo
       setLookup({ status: "done", result: res });
       onResult(res);
       if (res.source !== "gemini") return;
-      const card = await send({ type: "find-card", headword: res.headword, senseKey: res.contextSenseKey });
-      if (alive && card && !isErrorResponse(card)) setSave({ status: "saved", card, existed: true });
+      const card = await send({ type: "find-card", headword: res.headword, senseKey: res.contextSenseKey, sentence: info.context });
+      if (!alive || !card || isErrorResponse(card)) return;
+      setSave(card.hasSentence ? { status: "saved", card, label: ALREADY_LABEL } : { status: "existing", card });
     })().catch(() => alive && setLookup({ status: "error", error: "internal" }));
     return () => {
       alive = false;
@@ -181,19 +194,23 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, onClo
     if (tooLong || save.status === "saving" || save.status === "saved") return;
     setSave({ status: "saving" });
     const result = lookup.status === "done" ? lookup.result : null;
-    const res = await send({ type: "save", capture: toCapture(info, document, Date.now()), result }).catch(() => null);
+    const res = await send({ type: "save", capture: toCapture(info, source(), Date.now()), result }).catch(() => null);
     if (!res || isErrorResponse(res)) {
       setSave({ status: "failed" });
       return;
     }
-    setSave({ status: "saved", card: res.card, existed: !res.created });
-    onToast(SAVED_TOAST);
+    const label = res.created ? SAVED_TOAST : ADDED_LABEL;
+    setSave({ status: "saved", card: res.card, label });
+    onToast(label);
   };
 
+  const knownCard = save.status === "existing" || save.status === "saved" ? save.card : null;
+
   const toggleProductive = async () => {
-    if (save.status !== "saved") return;
-    const res = await send({ type: "set-productive", cardId: save.card.id, on: !save.card.productive }).catch(() => null);
-    if (res && !isErrorResponse(res)) setSave({ ...save, card: res });
+    if (!knownCard) return;
+    const res = await send({ type: "set-productive", cardId: knownCard.id, on: !knownCard.productive }).catch(() => null);
+    if (!res || isErrorResponse(res)) return;
+    setSave((prev) => (prev.status === "existing" || prev.status === "saved" ? { ...prev, card: res } : prev));
   };
 
   const toggleMode = () => setMode((m) => (m === "full" ? "compact" : "full"));
@@ -277,16 +294,23 @@ export function LookupPopup({ info, mode: initialMode, tooLong, savedSize, onClo
 
       <div class="et-actions">
         <button type="button" class="et-btn et-btn-primary" onClick={() => void doSave()} disabled={save.status === "saving" || save.status === "saved"}>
-          {save.status === "saved" ? (save.existed ? "Đã có trong bộ thẻ" : SAVED_TOAST) : save.status === "failed" ? "Lưu lại" : "Lưu"} <kbd>S</kbd>
+          {save.status === "saved"
+            ? save.label
+            : save.status === "existing"
+              ? "Thêm câu này"
+              : save.status === "failed"
+                ? "Lưu lại"
+                : "Lưu"}{" "}
+          <kbd>S</kbd>
         </button>
         <button type="button" class="et-btn" onClick={toggleMode}>
           {mode === "full" ? "Thu gọn" : "Xem đủ"} <kbd>F</kbd>
         </button>
-        <label class={save.status === "saved" ? "et-toggle" : "et-toggle et-disabled"} title="Thêm chiều Việt → Anh khi ôn">
+        <label class={knownCard ? "et-toggle" : "et-toggle et-disabled"} title="Thêm chiều Việt → Anh khi ôn">
           <input
             type="checkbox"
-            checked={save.status === "saved" && save.card.productive}
-            disabled={save.status !== "saved"}
+            checked={knownCard?.productive ?? false}
+            disabled={!knownCard}
             onChange={() => void toggleProductive()}
           />
           Muốn dùng được từ này <kbd>P</kbd>

@@ -30,7 +30,9 @@ export default defineConfig({
   manifest: {
     name: "English Tool",
     description: "Learn English vocabulary from what you read.",
-    permissions: ["storage", "alarms", "declarativeNetRequest"],
+    // unlimitedStorage: cards live in storage.local, whose default 10 MB cap is ~1,500–2,000
+    // Gemini cards (owner approved).
+    permissions: ["storage", "unlimitedStorage", "alarms", "declarativeNetRequest"],
     // The PDF viewer (an extension page) fetches PDF bytes from any site the user opens.
     host_permissions: ["<all_urls>"],
     // PDF navigations are redirected to our viewer by a declarativeNetRequest rule;

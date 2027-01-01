@@ -49,6 +49,19 @@ export async function saveCapture(
       await repo.put(card);
       return { card, created: false };
     }
+  } else {
+    // Without Gemini there is no sense yet: the same text saved again joins the pending card.
+    const pending = await repo.findPending(normalizeText(capture.text));
+    if (pending) {
+      const card: Card = {
+        ...pending,
+        contexts: appendContext(pending.contexts, capture.context),
+        data: result ?? pending.data,
+        updatedAt: now,
+      };
+      await repo.put(card);
+      return { card, created: false };
+    }
   }
   const card = await newCard(repo, capture, result, now);
   await repo.put(card);
@@ -149,11 +162,11 @@ export async function deleteSet(repo: CardRepository, id: string, now: number): 
   const set = (await repo.allSets()).find((s) => s.id === id);
   if (!set) return;
   await repo.putSet({ ...set, deletedAt: now, updatedAt: now });
-  for (const card of await repo.all()) {
-    if (card.setIds.includes(id)) {
-      await repo.put({ ...card, setIds: card.setIds.filter((s) => s !== id), updatedAt: now });
-    }
-  }
+  await repo.putMany(
+    (await repo.all())
+      .filter((card) => card.setIds.includes(id))
+      .map((card) => ({ ...card, setIds: card.setIds.filter((s) => s !== id), updatedAt: now })),
+  );
   const settings = await repo.getSettings();
   if (settings.activeSetId === id) await repo.putSettings({ ...settings, activeSetId: null });
 }

@@ -6,7 +6,7 @@ import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { isErrorResponse, send, type CommandMessage, type PopupSize } from "../messages";
 import { LookupPopup, px, SAVED_TOAST, TOO_LONG_MESSAGE } from "../ui/LookupPopup";
 import { placeIcon } from "../ui/position";
-import { readSelection, toCapture, UI_HOST_TAG, type SelectionInfo } from "./selection";
+import { readSelection, toCapture, UI_HOST_TAG, type CaptureSource, type SelectionInfo } from "./selection";
 import { createStore, type CaptureStore } from "./store";
 // Inlined as a string and injected into our shadow root, so no CSS file has to be
 // exposed through web_accessible_resources.
@@ -14,7 +14,13 @@ import css from "../ui/styles.css?inline";
 
 function useStore<T>(subscribe: (fn: () => void) => () => void, get: () => T): T {
   const [value, setValue] = useState(get);
-  useEffect(() => subscribe(() => setValue(get)), [subscribe, get]);
+  useEffect(() => {
+    const unsubscribe = subscribe(() => setValue(get));
+    // Effects run after paint: catch up on any change made between render and subscribe
+    // (e.g. a popup opened right after the UI was re-mounted following a <body> swap).
+    setValue(get);
+    return unsubscribe;
+  }, [subscribe, get]);
   return value;
 }
 
@@ -23,7 +29,7 @@ function iconStyle(info: SelectionInfo) {
   return { top: px(top), left: px(left) };
 }
 
-function CaptureRoot({ store }: { store: CaptureStore }) {
+function CaptureRoot({ store, source }: { store: CaptureStore; source: () => CaptureSource }) {
   const ui = useStore(store.subscribe, store.get);
   const toast = useStore(store.toast.subscribe, store.toast.get);
   const close = () => store.set({ kind: "idle" });
@@ -46,6 +52,7 @@ function CaptureRoot({ store }: { store: CaptureStore }) {
           key={ui.id}
           info={ui.info}
           savedSize={ui.size}
+          source={source}
           mode={ui.mode}
           tooLong={ui.tooLong}
           onClose={close}
@@ -84,7 +91,7 @@ async function openPopup(store: CaptureStore, info: SelectionInfo): Promise<void
 }
 
 /** Saves the current selection right away; never waits for a lookup. */
-async function saveNow(store: CaptureStore, doc: Document): Promise<void> {
+async function saveNow(store: CaptureStore, doc: Document, source: () => CaptureSource): Promise<void> {
   const state = store.get();
   const info = readSelection(doc) ?? (state.kind === "popup" ? state.info : null);
   if (!info) return;
@@ -93,8 +100,8 @@ async function saveNow(store: CaptureStore, doc: Document): Promise<void> {
     return;
   }
   const cached = store.lastResult?.text === info.text ? store.lastResult.result : null;
-  const res = await send({ type: "save", capture: toCapture(info, doc, Date.now()), result: cached }).catch(() => null);
-  store.toast.show(res && !isErrorResponse(res) ? SAVED_TOAST : "Lưu thất bại");
+  const res = await send({ type: "save", capture: toCapture(info, source(), Date.now()), result: cached }).catch(() => null);
+  store.toast.show(!res || isErrorResponse(res) ? "Lưu thất bại" : res.created ? SAVED_TOAST : "Đã thêm câu ✓");
 }
 
 function isInsideUi(e: Event): boolean {
@@ -104,10 +111,17 @@ function isInsideUi(e: Event): boolean {
 /**
  * Wires selection listeners and the lookup UI into `doc`. With a content-script `ctx`
  * the UI lives in a WXT shadow root; with `null` (our own PDF viewer page) it renders
- * into a plain shadow-root container that uses the same stylesheet.
+ * into a plain shadow-root container that uses the same stylesheet. `source` overrides what a
+ * save records as its origin (the viewer passes the PDF's URL and name).
  */
-export async function mountCapture(ctx: ContentScriptContext | null, doc: Document): Promise<void> {
+export async function mountCapture(
+  ctx: ContentScriptContext | null,
+  doc: Document,
+  source: () => CaptureSource = () => ({ url: doc.location.href, title: doc.title }),
+): Promise<void> {
   const store = createStore();
+  // Re-attaches the UI when the page swapped out <body> (Turbo/SPA navigations) and took our host with it.
+  let ensureMounted = () => {};
 
   if (ctx) {
     const ui = await createShadowRootUi(ctx, {
@@ -117,10 +131,21 @@ export async function mountCapture(ctx: ContentScriptContext | null, doc: Docume
       append: "last",
       isolateEvents: true,
       css,
-      onMount: (container) => render(<CaptureRoot store={store} />, container),
-      onRemove: () => store.set({ kind: "idle" }),
+      onMount: (container) => {
+        render(<CaptureRoot store={store} source={source} />, container);
+        return container;
+      },
+      onRemove: (container) => {
+        store.set({ kind: "idle" });
+        if (container) render(null, container);
+      },
     });
     ui.mount();
+    ensureMounted = () => {
+      if (ui.shadowHost.isConnected) return;
+      ui.remove();
+      ui.mount();
+    };
   } else {
     const host = doc.createElement(UI_HOST_TAG);
     const shadow = host.attachShadow({ mode: "open" });
@@ -129,7 +154,7 @@ export async function mountCapture(ctx: ContentScriptContext | null, doc: Docume
     const container = doc.createElement("div");
     shadow.append(style, container);
     doc.body.append(host);
-    render(<CaptureRoot store={store} />, container);
+    render(<CaptureRoot store={store} source={source} />, container);
   }
 
   // Listeners registered through ctx are removed automatically when the extension reloads.
@@ -148,6 +173,7 @@ export async function mountCapture(ctx: ContentScriptContext | null, doc: Docume
     setTimeout(() => {
       const info = readSelection(doc);
       if (!info) return;
+      ensureMounted();
       void getSettings().then((s) => {
         if (s.lookupTrigger === "auto") void openPopup(store, info);
         else store.set({ kind: "icon", info });
@@ -157,7 +183,8 @@ export async function mountCapture(ctx: ContentScriptContext | null, doc: Docume
 
   browser.runtime.onMessage.addListener((msg: CommandMessage) => {
     if (ctx?.isInvalid || msg?.type !== "command") return;
-    if (msg.name === "save-selection") void saveNow(store, doc);
+    ensureMounted();
+    if (msg.name === "save-selection") void saveNow(store, doc, source);
     if (msg.name === "lookup-selection") {
       const info = readSelection(doc);
       if (info) void openPopup(store, info);

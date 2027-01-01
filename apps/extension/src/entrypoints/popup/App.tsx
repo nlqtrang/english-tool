@@ -21,7 +21,7 @@ async function looksLikePdf(url: URL): Promise<boolean> {
 }
 
 export function App() {
-  const [stats, setStats] = useState<{ total: number; pending: number } | null>(null);
+  const [stats, setStats] = useState<{ total: number; pending: number; hasKey: boolean } | null>(null);
   const [pdfTab, setPdfTab] = useState<{ id: number; url: string } | null>(null);
 
   useEffect(() => {
@@ -46,7 +46,12 @@ export function App() {
         {stats ? (
           <>
             <b style={{ fontSize: "22px" }}>{stats.total}</b> thẻ
-            {stats.pending > 0 ? <span class="muted small"> · {stats.pending} đang chờ bổ sung nghĩa</span> : null}
+            {stats.pending > 0 ? (
+              <span class="muted small">
+                {" "}
+                · {stats.pending} {stats.hasKey ? "đang chờ bổ sung nghĩa" : "chờ Gemini key để bổ sung nghĩa"}
+              </span>
+            ) : null}
           </>
         ) : (
           <span class="muted">Đang tải…</span>

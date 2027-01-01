@@ -23,10 +23,12 @@ const DictionarySchema = z
   )
   .min(1);
 
+const FALLBACK_TIMEOUT_MS = 6_000;
+
 async function translateVi(text: string, fetchFn: typeof fetch): Promise<string | null> {
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
   try {
-    const res = await fetchFn(url);
+    const res = await fetchFn(url, { signal: AbortSignal.timeout(FALLBACK_TIMEOUT_MS) });
     if (!res.ok) return null;
     const top = TranslateSchema.parse(await res.json());
     const segments = z.array(SegmentSchema).parse(top[0]);
@@ -46,7 +48,9 @@ interface DictEntry {
 
 async function dictionary(word: string, fetchFn: typeof fetch): Promise<DictEntry | null> {
   try {
-    const res = await fetchFn(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+    const res = await fetchFn(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`, {
+      signal: AbortSignal.timeout(FALLBACK_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
     const [first] = DictionarySchema.parse(await res.json());
     if (!first) return null;

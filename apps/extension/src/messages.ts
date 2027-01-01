@@ -33,7 +33,7 @@ export const RequestSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("set-productive"), cardId: z.string().min(1), on: z.boolean() }),
   z.object({ type: z.literal("get-settings") }),
-  z.object({ type: z.literal("find-card"), headword: z.string(), senseKey: z.string() }),
+  z.object({ type: z.literal("find-card"), headword: z.string(), senseKey: z.string(), sentence: z.string().max(1000) }),
   z.object({ type: z.literal("open-options") }),
   z.object({ type: z.literal("get-popup-size") }),
   z.object({ type: z.literal("set-popup-size"), size: PopupSizeSchema }),
@@ -49,6 +49,7 @@ export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("export") }),
   z.object({ type: z.literal("import"), json: z.string().max(MAX_IMPORT_CHARS) }),
   z.object({ type: z.literal("stats") }),
+  z.object({ type: z.literal("open-original-pdf") }),
 ]);
 
 /** Requests that change settings, secrets or the whole collection: never accepted from a content script. */
@@ -64,15 +65,27 @@ export const PRIVILEGED_TYPES: ReadonlySet<Request["type"]> = new Set([
   "export",
   "import",
   "stats",
+  "open-original-pdf",
 ]);
+
+/**
+ * What a content script may learn about a card. Content scripts run next to hostile pages,
+ * so they never receive full cards (other source URLs, all contexts).
+ */
+export interface CardSummary {
+  id: string;
+  productive: boolean;
+  status: Card["status"];
+}
 export type Request = z.infer<typeof RequestSchema>;
 
 interface ResponseMap {
   lookup: LookupResult;
-  save: { card: Card; created: boolean };
-  "set-productive": Card;
+  save: { card: CardSummary; created: boolean };
+  "set-productive": CardSummary;
   "get-settings": Settings;
-  "find-card": Card | null;
+  /** `hasSentence`: this exact context sentence is already stored on the card. */
+  "find-card": (CardSummary & { hasSentence: boolean }) | null;
   "open-options": { ok: true };
   "get-popup-size": PopupSize | null;
   "set-popup-size": { ok: true };
@@ -86,7 +99,8 @@ interface ResponseMap {
   "delete-set": { ok: true };
   export: { json: string; fileName: string };
   import: { cards: number; sets: number };
-  stats: { total: number; pending: number };
+  stats: { total: number; pending: number; hasKey: boolean };
+  "open-original-pdf": { url: string };
 }
 
 export interface ErrorResponse {
