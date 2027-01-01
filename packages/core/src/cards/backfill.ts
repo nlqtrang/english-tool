@@ -1,4 +1,3 @@
-import { isLookupError } from "../lookup/errors";
 import { geminiExtras } from "../lookup/gemini";
 import { canonicalJson } from "../sync/canonical";
 import type { Card, LookupExtras } from "../types";
@@ -29,8 +28,10 @@ function needsExtras(card: Card): boolean {
 /**
  * Fill `data.extras` of complete, live word/phrase cards saved before extras existed
  * (oldest first, max 10 per run) with the small extras-only Gemini call. Without a key it
- * does nothing. Stops when Gemini itself is unavailable (quota, offline, invalid key); the
- * next run retries. A card Gemini answers badly for is skipped.
+ * does nothing. When there is no answer to judge (quota, invalid key, offline, HTTP error
+ * such as 5xx) it stops the run and writes nothing; the next run retries. When Gemini
+ * answers without usable extras (blocked, unparseable, invalid), the card is marked
+ * "fetched, none" with empty extras, so each old card costs one successful request, once.
  *
  * Each card is re-read before the write and skipped unless it is exactly the card that was
  * read. The write changes only `data.extras` and keeps `updatedAt`, so it never looks newer
@@ -53,14 +54,15 @@ export async function backfillExtras(repo: CardRepository, deps: BackfillDeps): 
       const ctx = card.contexts.at(-1);
       let extras: LookupExtras;
       try {
-        extras = await geminiExtras(
+        const answer = await geminiExtras(
           { headword: card.headword, kind: card.kind, senseKey: card.senseKey, context: ctx?.sentence ?? "" },
           apiKey,
           deps.fetchFn,
         );
-      } catch (e) {
-        if (isLookupError(e) && (e.kind === "quota" || e.kind === "offline" || e.kind === "invalid-key")) break;
-        continue; // bad-response for this card only → try the next card
+        // A definitive answer without usable extras: record "fetched, none" (a fresh object).
+        extras = answer.ok ? answer.extras : { wordFamily: [], prepositions: [], singleVerbs: [] };
+      } catch {
+        break; // no answer to judge (quota, key, offline, HTTP error): the next run retries
       }
       const found = extras;
       const before = canonicalJson(card);
