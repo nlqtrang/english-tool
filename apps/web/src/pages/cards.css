@@ -58,9 +58,6 @@
 .ce-form kbd, .ce-danger kbd { margin-left: var(--space-1); }
 .ce-danger .icon { margin-right: calc(var(--space-1) * -1); }
 
-.form-grid { display: grid; gap: 12px; }
-.form-grid label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
-.form-grid textarea { min-height: 80px; resize: vertical; }
 /* Plain .notice on the Add / CardEdit pages; the styles.css variants (.notice-warn, …) are left alone. */
 .notice:not(.notice-info, .notice-warn, .notice-error, .notice-ok) { padding: 12px; border-radius: 8px; border: 1px dashed var(--border); color: var(--muted); }
 

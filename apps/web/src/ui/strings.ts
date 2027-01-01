@@ -1,6 +1,6 @@
 import { defineStrings } from "@english-tool/ui";
 
-/** App-shell strings of the web app (navigation, layout, sign-in status, appearance settings). */
+/** App-shell strings of the web app (navigation, layout, sign-in status, appearance settings, card source label). */
 export const shellStrings = defineStrings({
   vi: {
     "brand": "English Tool",
@@ -21,6 +21,7 @@ export const shellStrings = defineStrings({
     "theme.dark": "Tối",
     "theme.system": "Theo hệ thống",
     "saved": "Đã lưu",
+    "source.manual": "Thêm thủ công",
 
     "auth.signingIn": "Đang đăng nhập…",
     "auth.checking": "Đang kiểm tra…",
@@ -45,6 +46,7 @@ export const shellStrings = defineStrings({
     "theme.dark": "Dark",
     "theme.system": "System",
     "saved": "Saved",
+    "source.manual": "Added manually",
 
     "auth.signingIn": "Signing in…",
     "auth.checking": "Checking…",

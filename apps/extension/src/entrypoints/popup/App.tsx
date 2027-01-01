@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { WEB_APP_URL } from "@english-tool/core";
 import { viewerUrl } from "../../background/pdf";
 import type { Settings } from "@english-tool/core";
-import { applyTheme, I18nProvider, localeOf, sharedStrings, useT } from "@english-tool/ui";
+import { applyTheme, I18nProvider, localeOf, sharedStrings, useLang, useT } from "@english-tool/ui";
 import { isErrorResponse, send } from "../../messages";
 import { popupStrings } from "./strings";
 
@@ -27,6 +27,7 @@ async function looksLikePdf(url: URL): Promise<boolean> {
 function Popup() {
   const t = useT(popupStrings);
   const ts = useT(sharedStrings);
+  const number = new Intl.NumberFormat(localeOf(useLang()));
   const [stats, setStats] = useState<{ total: number; pending: number; hasKey: boolean } | null>(null);
   const [pdfTab, setPdfTab] = useState<{ id: number; url: string } | null>(null);
 
@@ -51,11 +52,11 @@ function Popup() {
       <p aria-live="polite">
         {stats ? (
           <>
-            <b style={{ fontSize: "22px" }}>{stats.total}</b> {t("cards")}
+            <b style={{ fontSize: "22px" }}>{number.format(stats.total)}</b> {t("cards")}
             {stats.pending > 0 ? (
               <span class="muted small">
                 {" "}
-                · {stats.pending} {stats.hasKey ? t("pending.withKey") : t("pending.noKey")}
+                · {number.format(stats.pending)} {stats.hasKey ? t("pending.withKey") : t("pending.noKey")}
               </span>
             ) : null}
           </>

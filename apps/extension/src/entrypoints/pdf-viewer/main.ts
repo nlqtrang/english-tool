@@ -1,7 +1,7 @@
 import { GlobalWorkerOptions, TextLayer, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 // Bundled with the extension — never loaded from a CDN.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { DEFAULT_SETTINGS, type Lang, type Settings } from "@english-tool/core";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, type Lang, type Settings } from "@english-tool/core";
 import { applyTheme, defineStrings, localeOf, translate, type Params } from "@english-tool/ui";
 import { pdfUrlFromViewerUrl } from "../../background/pdf";
 import { mountCapture } from "../../capture/mount";
@@ -40,9 +40,6 @@ const strings = defineStrings({
   },
 });
 type Key = keyof typeof strings.vi;
-
-/** Same key as the core repository's settings entry; only used to notice a change. */
-const SETTINGS_STORAGE_KEY = "settings:v1";
 
 let lang: Lang = DEFAULT_SETTINGS.language;
 // Themed right away (system) so the chrome never paints without tokens; replaced once settings load.
@@ -227,7 +224,7 @@ async function main(): Promise<void> {
   // Options (or by a sync) is applied live.
   void loadSettings();
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && SETTINGS_STORAGE_KEY in changes) void loadSettings();
+    if (area === "local" && SETTINGS_KEY in changes) void loadSettings();
   });
   const url = pdfUrlFromViewerUrl(location.href);
   if (!url) {

@@ -1,10 +1,13 @@
+import { z } from "zod";
 import type { KeyValueStore } from "../kv";
+import { LangSchema, ThemeSettingSchema } from "../schemas";
 import type { Card, CardSet, Settings } from "../types";
 import { cardKey } from "./identity";
 
 const CARDS = "cards:v1";
 const SETS = "sets:v1";
-const SETTINGS = "settings:v1";
+/** Storage key of the settings entry; extension pages watch it to apply changes live. */
+export const SETTINGS_KEY = "settings:v1";
 
 export const DEFAULT_SETTINGS: Settings = {
   displayMode: "full",
@@ -13,6 +16,37 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "vi",
   theme: "system",
 };
+
+/** One schema per settings field, so a single bad field never discards the others. */
+const SETTINGS_FIELDS: { [K in keyof Settings]: z.ZodType<Settings[K]> } = {
+  displayMode: z.enum(["full", "compact"]),
+  lookupTrigger: z.enum(["auto", "shortcut"]),
+  activeSetId: z.string().nullable(),
+  language: LangSchema,
+  theme: ThemeSettingSchema,
+};
+
+const StoredObjectSchema = z.record(z.string(), z.unknown());
+
+/**
+ * Validates stored settings field by field: a missing or invalid field falls back to its default,
+ * valid fields are kept, and unknown fields are dropped.
+ */
+function parseStoredSettings(raw: unknown): Settings {
+  const parsed = StoredObjectSchema.safeParse(raw);
+  const stored = parsed.success ? parsed.data : {};
+  const field = <K extends keyof Settings>(key: K): Settings[K] => {
+    const value = SETTINGS_FIELDS[key].safeParse(stored[key]);
+    return value.success ? value.data : DEFAULT_SETTINGS[key];
+  };
+  return {
+    displayMode: field("displayMode"),
+    lookupTrigger: field("lookupTrigger"),
+    activeSetId: field("activeSetId"),
+    language: field("language"),
+    theme: field("theme"),
+  };
+}
 
 export interface CardRepository {
   all(): Promise<Card[]>;
@@ -98,10 +132,10 @@ export function createRepository(kv: KeyValueStore): CardRepository {
       });
     },
     async getSettings() {
-      return { ...DEFAULT_SETTINGS, ...((await kv.get<Settings>(SETTINGS)) ?? {}) };
+      return parseStoredSettings(await kv.get<unknown>(SETTINGS_KEY));
     },
     putSettings(s) {
-      return serial(() => kv.set(SETTINGS, s));
+      return serial(() => kv.set(SETTINGS_KEY, s));
     },
   };
 }

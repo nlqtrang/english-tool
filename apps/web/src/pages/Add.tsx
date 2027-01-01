@@ -15,7 +15,6 @@ import { enrichAndBackfill } from "../sync/runner";
 import { Field } from "../ui/Field";
 import { showToast } from "../ui/Toast";
 import { addStrings } from "./add-strings";
-import "./cards.css";
 import "./add.css";
 
 /** The trimmed input a lookup was made for. */
@@ -27,7 +26,7 @@ interface LookupInput {
 const sameInput = (a: LookupInput, b: LookupInput) => a.text === b.text && a.context === b.context;
 
 /** Display-only card so the shared Field renderer can show a lookup result. */
-function previewCard(result: LookupResult, sentence: string, sourceTitle: string, now: number): Card {
+function previewCard(result: LookupResult, sentence: string, now: number): Card {
   return {
     id: "preview",
     headword: result.headword,
@@ -36,7 +35,7 @@ function previewCard(result: LookupResult, sentence: string, sourceTitle: string
     status: "complete",
     data: result,
     contexts: sentence
-      ? [{ sentence, formSeen: result.headword, sourceUrl: "", sourceTitle, seenAt: now }]
+      ? [{ sentence, formSeen: result.headword, sourceUrl: "", sourceTitle: "", seenAt: now }]
       : [],
     setIds: [],
     productive: false,
@@ -106,8 +105,10 @@ export function Add() {
           context: {
             sentence: context.trim() || trimmed,
             formSeen: trimmed,
+            // A manual card: no URL and no title, so synced data does not depend on the UI
+            // language. It is shown as "Added manually" (useSourceLabel).
             sourceUrl: "",
-            sourceTitle: t("sourceTitle"),
+            sourceTitle: "",
             seenAt: now,
           },
         },
@@ -145,7 +146,7 @@ export function Add() {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (e.key.toLowerCase() === "s" || e.key === "Enter") {
         e.preventDefault();
-        void saveRef.current();
+        if (!e.repeat) void saveRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -242,7 +243,7 @@ export function Add() {
         <section class="surface add-result" aria-label={t("resultLabel")}>
           {result.source === "fallback" ? <p class="muted add-fallback">{t("fallback")}</p> : null}
           {(() => {
-            const card = previewCard(result, context.trim(), t("sourceTitle"), app.now());
+            const card = previewCard(result, context.trim(), app.now());
             return MODES.full.lookup.map((f) => <Field key={f} id={f} card={card} />);
           })()}
         </section>

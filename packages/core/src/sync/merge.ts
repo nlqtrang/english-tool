@@ -110,7 +110,8 @@ function unionContexts(lists: CaptureContext[][]): CaptureContext[] {
  * Merge two versions of the same card id. A tombstone always wins. Otherwise content is
  * last-write-wins on `updatedAt`, while contexts, each review direction's schedule and
  * the lookup-lapse day are merged on their own — reviews do not bump `updatedAt`, so a
- * review on one device and an edit on another both survive.
+ * review on one device and an edit on another both survive. A content winner without
+ * `data.extras` takes them from the other copy (see withCarriedExtras).
  */
 export function mergeCard(a: Card, b: Card): Card {
   if (a.deletedAt !== null || b.deletedAt !== null) {
@@ -157,6 +158,7 @@ function pickGeminiKey(a: Stamped<string | null>, b: Stamped<string | null>): St
  * Fold a group of live cards with the same identity into the survivor (smallest
  * `createdAt`, tie → smaller `id`). Content comes from the newest card, as in mergeCard;
  * contexts and `setIds` are unioned, `productive` is OR-ed, schedules use pickSchedule.
+ * A content winner without `data.extras` takes them from the group (see withCarriedExtras).
  */
 function foldGroup(survivor: Card, group: Card[]): Card {
   const base = withCarriedExtras(group.reduce(newerContent), group);

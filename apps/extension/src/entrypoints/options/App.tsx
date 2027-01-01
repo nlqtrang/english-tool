@@ -1,5 +1,5 @@
-import { useEffect, useState } from "preact/hooks";
-import type { Settings } from "@english-tool/core";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { SETTINGS_KEY, type Settings } from "@english-tool/core";
 import { applyTheme, I18nProvider, localeOf, sharedStrings, useT } from "@english-tool/ui";
 import { AccountSection } from "./AccountSection";
 import { AppearanceSection } from "./AppearanceSection";
@@ -42,8 +42,24 @@ function Page({ settings, update }: { settings: Settings | null; update: UpdateS
 
 export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
+  // Only the newest request's answer is applied, so a slow reply never reverts a newer choice.
+  const latest = useRef(0);
+  const request = (p: Promise<Settings>) => {
+    const seq = ++latest.current;
+    void p.then((s) => {
+      if (seq === latest.current) setSettings(s);
+    });
+  };
+
   useEffect(() => {
-    void call({ type: "get-settings" }).then(setSettings);
+    const load = () => request(call({ type: "get-settings" }));
+    load();
+    // A change from a sync or another options tab applies live (language, theme and the rest).
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area === "local" && SETTINGS_KEY in changes) load();
+    };
+    browser.storage.onChanged.addListener(onChanged);
+    return () => browser.storage.onChanged.removeListener(onChanged);
   }, []);
 
   const theme = settings?.theme ?? "system";
@@ -58,7 +74,7 @@ export function App() {
     if (!settings) return;
     const next = { ...settings, ...patch };
     setSettings(next);
-    void call({ type: "save-settings", settings: next }).then(setSettings);
+    request(call({ type: "save-settings", settings: next }));
   };
 
   return (

@@ -83,7 +83,9 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
   let syncAfterWatch = false;
   const channel = openTabChannel<SyncMessage>(SYNC_CHANNEL, SyncMessageSchema);
 
-  // Sync and enrichment both write cards; they run one after the other, never together.
+  // Sync and the background enrichment queued here run one after the other. This is not the only
+  // guard: Add also enriches outside this chain, which is safe because every card write takes
+  // WRITE_LOCK and re-reads the card first.
   let tail: Promise<void> = Promise.resolve();
   function exclusive(fn: () => Promise<void>): Promise<void> {
     const p = tail.then(fn);
@@ -478,14 +480,4 @@ export function useNow(ms: number, now: () => number): number {
     return () => clearInterval(id);
   }, [ms, now]);
   return t;
-}
-
-export function relativeTime(at: number, now: number): string {
-  const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return "vừa xong";
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m} phút trước`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} giờ trước`;
-  return `${Math.floor(h / 24)} ngày trước`;
 }

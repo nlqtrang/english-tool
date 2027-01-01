@@ -41,12 +41,15 @@ async function readSettings(app: App): Promise<SettingsValue> {
   }
 }
 
-/** Current settings, re-read after every `app.changed()` (local saves, sync, other tabs). */
+/**
+ * Current settings, re-read after every data change: local saves and `app.changed()` in this tab,
+ * and remote changes broadcast by other tabs (including a sync run by another tab).
+ */
 function useSettings(app: App, initial: SettingsValue): SettingsValue {
   const [settings, setSettings] = useState(initial);
   useEffect(() => {
     let latest = 0;
-    return app.subscribe(() => {
+    return app.subscribeData(() => {
       const seq = ++latest;
       void readSettings(app).then((s) => {
         if (seq === latest) setSettings(s);

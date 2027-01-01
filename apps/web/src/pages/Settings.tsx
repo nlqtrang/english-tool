@@ -381,6 +381,8 @@ const SHORTCUT_GROUPS: { title: SettingsKey; rows: [SettingsKey, string][] }[] =
       ["keys.want", "P"],
       ["keys.speak", "R"],
       ["keys.edit", "E"],
+      ["keys.end", "Esc"],
+      ["keys.skip", "S"],
     ],
   },
   {
@@ -389,7 +391,30 @@ const SHORTCUT_GROUPS: { title: SettingsKey; rows: [SettingsKey, string][] }[] =
       ["keys.search", "/"],
       ["keys.move", "J / K"],
       ["keys.open", "Enter"],
+    ],
+  },
+  {
+    title: "keys.group.cardEdit",
+    rows: [
       ["keys.save", "Ctrl+S"],
+      ["keys.deleteCard", "D / Delete"],
+      ["keys.back", "Esc"],
+    ],
+  },
+  {
+    title: "keys.group.add",
+    rows: [
+      ["keys.lookup", "Enter"],
+      ["keys.saveCard", "Ctrl+S / Ctrl+Enter"],
+    ],
+  },
+  {
+    title: "keys.group.sets",
+    rows: [
+      ["keys.newSet", "N"],
+      ["keys.move", "J / K"],
+      ["keys.renameSet", "R"],
+      ["keys.deleteSet", "D"],
     ],
   },
   {

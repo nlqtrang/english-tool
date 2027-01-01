@@ -77,14 +77,14 @@ button:hover, .btn:hover { background: var(--surface-2); }
 button:active:not(:disabled), .btn:active { transform: translateY(1px); }
 button:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
-.btn-primary, button.primary, .btn.primary {
+.btn-primary {
   background: var(--accent); border-color: var(--accent); color: var(--accent-text);
   box-shadow: var(--shadow-sm);
 }
-.btn-primary:hover, button.primary:hover, .btn.primary:hover {
+.btn-primary:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
-.btn-primary:disabled, button.primary:disabled { box-shadow: none; }
+.btn-primary:disabled { box-shadow: none; }
 
 .btn-ghost { background: transparent; border-color: transparent; }
 .btn-ghost:hover { background: var(--surface-2); }
@@ -142,7 +142,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 
 /* ---------- Chips, register chips, tags ---------- */
 
-.chip, .badge {
+.chip {
   display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%;
   min-height: 26px; padding: 2px 10px; border: 1px solid transparent; border-radius: var(--radius-pill);
   background: var(--surface-2); color: var(--text);
@@ -193,17 +193,16 @@ kbd {
 
 /* ---------- Surfaces ---------- */
 
-.surface, .card-section {
+.surface {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm); padding: var(--space-4);
 }
-.card-section { margin-bottom: var(--space-4); }
 .surface-raised { box-shadow: var(--shadow); }
 .surface-inset {
   background: var(--surface-2); border-radius: var(--radius); padding: var(--space-3) var(--space-4);
 }
 @media (min-width: 768px) {
-  .surface, .card-section { padding: var(--space-5); }
+  .surface { padding: var(--space-5); }
 }
 
 /* ---------- Notices ---------- */
@@ -391,7 +390,7 @@ table.keys th { color: var(--muted); font-weight: 600; }
 }
 .f-meaning { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
 .f-definition, .f-context-meaning { overflow-wrap: anywhere; }
-.label, .f-label {
+.f-label {
   display: block; margin: 0 0 var(--space-2);
   color: var(--muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
 }

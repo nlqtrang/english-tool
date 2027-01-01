@@ -7,30 +7,37 @@ import {
   type LookupResult,
   type Register,
 } from "@english-tool/core";
-import { IconAlert, IconChevronLeft, IconDelete, IconInbox, IconWarning, sharedStrings, useT } from "@english-tool/ui";
+import {
+  IconAlert,
+  IconChevronLeft,
+  IconDelete,
+  IconInbox,
+  IconWarning,
+  REGISTER_ICON,
+  sharedStrings,
+  useT,
+} from "@english-tool/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { href } from "../router";
 import { useApp, useData } from "../state/app";
-import { Field } from "../ui/Field";
+import { Field, useSourceLabel } from "../ui/Field";
 import { useShortcuts } from "../ui/shortcuts";
 import { showToast } from "../ui/Toast";
 import { cardsStrings } from "./cards-strings";
+import { RETURN_TO_KEY } from "./review/session";
 import "./cards.css";
 
-const REGISTER_ICON: Record<Register, string> = { common: "🗣", formal: "📝", academic: "🎓", unclassified: "·" };
 const REGISTERS: Register[] = ["common", "formal", "academic", "unclassified"];
 
 function isRegister(v: string): v is Register {
   return REGISTERS.some((r) => r === v);
 }
 
-const RETURN_KEY = "et:return-to";
-
 /** The hash route the Review page wants the user back at ("#/..." only), or null. Always clears the key. */
 function takeReturnTo(): string | null {
   try {
-    const v = window.sessionStorage.getItem(RETURN_KEY);
-    window.sessionStorage.removeItem(RETURN_KEY);
+    const v = window.sessionStorage.getItem(RETURN_TO_KEY);
+    window.sessionStorage.removeItem(RETURN_TO_KEY);
     return v !== null && v.startsWith("#/") ? v : null;
   } catch {
     return null;
@@ -79,6 +86,7 @@ export function CardEdit({ id }: { id: string }) {
   const data = useData();
   const t = useT(cardsStrings);
   const shared = useT(sharedStrings);
+  const sourceLabel = useSourceLabel();
   const card = data.cards.find((c) => c.id === id && c.deletedAt === null) ?? null;
   const [form, setForm] = useState<Form | null>(null);
   const [formFor, setFormFor] = useState<string | null>(null);
@@ -102,7 +110,7 @@ export function CardEdit({ id }: { id: string }) {
   useEffect(
     () => () => {
       try {
-        window.sessionStorage.removeItem(RETURN_KEY);
+        window.sessionStorage.removeItem(RETURN_TO_KEY);
       } catch {
         // sessionStorage unavailable: nothing to clear.
       }
@@ -163,7 +171,7 @@ export function CardEdit({ id }: { id: string }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        void saveRef.current();
+        if (!e.repeat) void saveRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -276,7 +284,7 @@ export function CardEdit({ id }: { id: string }) {
           <IconWarning />
           <span>
             {t("edit.pending")}{" "}
-            {data.geminiKey === null ? <a href="#/settings">{t("edit.pendingKey")}</a> : null}
+            {data.geminiKey === null ? <a href={href({ page: "settings" })}>{t("edit.pendingKey")}</a> : null}
           </span>
         </div>
       ) : form ? (
@@ -399,7 +407,7 @@ export function CardEdit({ id }: { id: string }) {
           {card.contexts.map((c, i) => (
             <li key={`${i}-${c.seenAt}`}>
               <span>{c.sentence}</span>
-              {c.sourceTitle ? <span class="muted text-sm"> — {c.sourceTitle}</span> : null}
+              {sourceLabel(c) ? <span class="muted text-sm"> — {sourceLabel(c)}</span> : null}
             </li>
           ))}
         </ul>

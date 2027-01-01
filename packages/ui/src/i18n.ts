@@ -16,13 +16,20 @@ export function defineStrings<K extends string>(s: { vi: Record<K, string>; en: 
 
 export type Params = Record<string, string | number>;
 
-/** Looks up `key` in the catalog for `lang` and fills `{name}` placeholders from `params`. */
+/**
+ * Looks up `key` in the catalog for `lang` and fills `{name}` placeholders from `params`.
+ * Number params are formatted for `lang` (`1,000` / `1.000`). An unknown `lang` falls back to `vi`.
+ */
 export function translate<K extends string>(strings: Strings<K>, lang: Lang, key: K, params?: Params): string {
-  const text = strings[lang][key];
+  // Defence in depth: settings are validated when read, but never crash a render on a bad language.
+  const table: Record<K, string> | undefined = strings[lang];
+  const text = (table ?? strings.vi)[key];
   if (!params) return text;
+  const numbers = new Intl.NumberFormat(localeOf(lang));
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = params[name];
-    return value === undefined ? whole : String(value);
+    if (value === undefined) return whole;
+    return typeof value === "number" ? numbers.format(value) : value;
   });
 }
 

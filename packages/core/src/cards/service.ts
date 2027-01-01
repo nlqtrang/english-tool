@@ -8,6 +8,16 @@ function appendContext(contexts: CaptureContext[], ctx: CaptureContext): Capture
   return [...contexts, ctx];
 }
 
+/**
+ * The stored data with `extras` taken from a fresh lookup when the stored card has none yet
+ * (absent = never fetched), so the backfill does not spend a request on what was just fetched.
+ * Extras the card already has are kept.
+ */
+function withFreshExtras(data: LookupResult | null, result: LookupResult): LookupResult | null {
+  if (data === null || data.extras !== undefined || result.extras === undefined) return data;
+  return { ...data, extras: result.extras };
+}
+
 async function newCard(repo: CardRepository, capture: Capture, result: LookupResult | null, now: number): Promise<Card> {
   const { activeSetId } = await repo.getSettings();
   const text = normalizeText(capture.text);
@@ -34,7 +44,8 @@ async function newCard(repo: CardRepository, capture: Capture, result: LookupRes
 /**
  * Save a selection. Without a lookup result the card is `pending` (filled in later by
  * enrichPending). With a result, an existing card of the same identity gets the new
- * context appended instead of a duplicate being created.
+ * context appended instead of a duplicate being created (and the result's extras, if the
+ * card has none yet).
  */
 export async function saveCapture(
   repo: CardRepository,
@@ -45,7 +56,12 @@ export async function saveCapture(
   if (result && result.source === "gemini") {
     const existing = await repo.findByKey(result.headword, result.contextSenseKey);
     if (existing) {
-      const card: Card = { ...existing, contexts: appendContext(existing.contexts, capture.context), updatedAt: now };
+      const card: Card = {
+        ...existing,
+        data: withFreshExtras(existing.data, result),
+        contexts: appendContext(existing.contexts, capture.context),
+        updatedAt: now,
+      };
       await repo.put(card);
       return { card, created: false };
     }
@@ -84,6 +100,7 @@ export async function enrichPending(repo: CardRepository, cardId: string, result
   if (existing && existing.id !== pending.id) {
     const merged: Card = {
       ...existing,
+      data: withFreshExtras(existing.data, result),
       contexts: pending.contexts.reduce(appendContext, existing.contexts),
       setIds: [...new Set([...existing.setIds, ...pending.setIds])],
       productive: existing.productive || pending.productive,
