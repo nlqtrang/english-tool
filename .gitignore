@@ -7,3 +7,5 @@ dist/
 .dev.vars
 .claude/settings.local.json
 shots/
+.wrangler/
+worker-configuration.d.ts

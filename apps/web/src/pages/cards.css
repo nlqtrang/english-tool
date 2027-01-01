@@ -1,0 +1,34 @@
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.toolbar .grow { flex: 1 1 200px; }
+.toolbar select { flex: 1 1 140px; width: auto; }
+
+.card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.card-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+  min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: inherit; text-decoration: none;
+}
+.card-row[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.card-row .hw { font-weight: 600; overflow-wrap: anywhere; }
+.card-row .mean { grid-column: 1 / -1; color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
+.card-row .meta { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; color: var(--muted); }
+.badge-pending { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); border-color: var(--accent); }
+
+.form-grid { display: grid; gap: 12px; }
+.form-grid label, .field-label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.form-grid textarea { min-height: 80px; resize: vertical; }
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.check-row input { width: 22px; height: 22px; flex: none; }
+.ctx-list { margin: 0; padding-left: 1.1rem; }
+.ctx-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.danger { color: var(--danger); border-color: var(--danger); }
+.notice { padding: 12px; border-radius: 8px; border: 1px dashed var(--border); color: var(--muted); }
+
+.set-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.set-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 0; }
+.set-row .set-name { flex: 1 1 160px; font-weight: 600; overflow-wrap: anywhere; }
+.set-row input[type="text"] { flex: 1 1 160px; width: auto; }
+.radio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.radio input { width: 22px; height: 22px; }
+.new-set { display: flex; gap: 8px; margin-bottom: 16px; }
+.new-set input { flex: 1; width: auto; }
