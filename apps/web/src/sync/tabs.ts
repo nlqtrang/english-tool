@@ -20,23 +20,25 @@ function lockManager(): LockManager | null {
 
 // Fallback without Web Locks: exclusion inside this tab only.
 const localTails = new Map<string, Promise<unknown>>();
-const localHeld = new Set<string>();
+/** Holder plus waiters per lock; updated synchronously, so tryLock never sees a stale value. */
+const localUsers = new Map<string, number>();
 
-async function localExclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
+function localExclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  localUsers.set(name, (localUsers.get(name) ?? 0) + 1);
   const prev = localTails.get(name) ?? Promise.resolve();
   const run = prev.then(async () => {
-    localHeld.add(name);
     try {
       return await fn();
     } finally {
-      localHeld.delete(name);
+      const left = (localUsers.get(name) ?? 1) - 1;
+      if (left > 0) localUsers.set(name, left);
+      else {
+        localUsers.delete(name);
+        localTails.delete(name);
+      }
     }
   });
-  const tail = run.catch(() => undefined);
-  localTails.set(name, tail);
-  void tail.then(() => {
-    if (localTails.get(name) === tail) localTails.delete(name);
-  });
+  localTails.set(name, run.catch(() => undefined));
   return run;
 }
 
@@ -56,7 +58,7 @@ export type TryLockResult<T> = { acquired: true; value: T } | { acquired: false 
 export async function tryLock<T>(name: string, fn: () => Promise<T>): Promise<TryLockResult<T>> {
   const locks = lockManager();
   if (!locks) {
-    if (localHeld.has(name) || localTails.has(name)) return { acquired: false };
+    if ((localUsers.get(name) ?? 0) > 0) return { acquired: false };
     return { acquired: true, value: await localExclusive(name, fn) };
   }
   return locks.request(name, { ifAvailable: true }, async (lock): Promise<TryLockResult<T>> => {

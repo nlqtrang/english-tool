@@ -72,6 +72,14 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
   let ownChange = false;
   /** True while this tab holds the cross-tab sync lock. */
   let holdingSyncLock = false;
+  /** Sign-outs in flight here: another tab's ok / syncing must not re-activate this runner. */
+  let signingOut = 0;
+  /** A watch on another tab's sync is queued (see watchOtherSync). */
+  let watching = false;
+  /** True during the watch's short hold of the sync lock. */
+  let watchHolding = false;
+  /** A sync here was skipped because the watch held the lock, or the watch asks for one. */
+  let syncAfterWatch = false;
   const channel = openTabChannel<SyncMessage>(SYNC_CHANNEL, SyncMessageSchema);
 
   // Sync and enrichment both write cards; they run one after the other, never together.
@@ -164,7 +172,10 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
         holdingSyncLock = false;
       }
     });
-    if (!result.acquired) rerun = false;
+    if (!result.acquired) {
+      rerun = false;
+      if (watchHolding) syncAfterWatch = true; // only our own short check held it
+    }
   }
 
   async function syncLoop(gen: number): Promise<void> {
@@ -266,16 +277,59 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     if (source === "remote" && holdingSyncLock) rerun = true;
   }
 
-  /** Another tab's sync: show its status; its writes already refresh this tab's data. */
-  function onSyncMessage(msg: SyncMessage): void {
-    const s = msg.status;
+  /** Show a status that another tab's sync produced; its writes already refresh this tab's data. */
+  function applyOtherStatus(s: SyncStatus): void {
     if (s.state === "signed-out" || (s.state === "error" && (s.error === "reauth" || s.error === "signed-out"))) {
       stop();
-    } else if (s.state === "ok") {
-      lastFinishedAt = s.at;
-      active = true; // signed in (maybe in that tab): this tab's triggers may sync again
+    } else if (s.state === "ok" || s.state === "syncing") {
+      if (signingOut > 0) return; // this tab's sign-out wins
+      if (s.state === "ok") {
+        lastFinishedAt = s.at;
+        active = true; // signed in (maybe in that tab): this tab's triggers may sync again
+      }
     }
     setStatus(s);
+  }
+
+  /**
+   * Another tab is syncing. Wait for the sync lock; if this tab still shows "syncing" once it
+   * is free, that tab ended without a final status (closed or crashed mid-sync), so show the
+   * last result from the sync meta instead. The lock is held only for that check.
+   */
+  function watchOtherSync(): void {
+    if (watching) return;
+    watching = true;
+    void withLock(SYNC_LOCK, async () => {
+      watchHolding = true;
+      try {
+        // A sign-out here in the meantime decides the status instead.
+        if (current.state !== "syncing" || signingOut > 0) return;
+        const { lastSyncAt, lastError } = await readSyncMeta(app.kv);
+        if (current.state !== "syncing" || signingOut > 0) return;
+        if (lastError !== null) applyOtherStatus(lastError === "signed-out" ? SIGNED_OUT : { state: "error", error: lastError });
+        else if (lastSyncAt !== null) applyOtherStatus({ state: "ok", at: lastSyncAt });
+        else if (await auth.isSignedIn()) {
+          // It died during the very first sync: there is no result to show, so sync here.
+          active = true;
+          syncAfterWatch = true;
+        } else setStatus(SIGNED_OUT);
+      } finally {
+        watchHolding = false;
+      }
+    })
+      .catch(noop)
+      .finally(() => {
+        watching = false;
+        if (syncAfterWatch) {
+          syncAfterWatch = false;
+          void requestSync();
+        }
+      });
+  }
+
+  function onSyncMessage(msg: SyncMessage): void {
+    applyOtherStatus(msg.status);
+    if (msg.status.state === "syncing" && signingOut === 0) watchOtherSync();
   }
 
   app.subscribe(onLocalChange);
@@ -318,6 +372,7 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
 
     async signOut() {
       generation++;
+      signingOut++;
       stop();
       try {
         // Let a running sync settle first: a token refresh finishing after sign-out
@@ -330,7 +385,9 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
           if (await auth.isSignedIn()) await auth.signOut();
         });
       } finally {
+        stop(); // nothing that arrived meanwhile may leave this tab active
         publish(SIGNED_OUT);
+        signingOut--;
       }
     },
   };
