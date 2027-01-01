@@ -21,6 +21,7 @@ function pdfjsAssets(): { absoluteSrc: string; relativeDest: string }[] {
 
 export default defineConfig({
   srcDir: "src",
+  zip: { artifactTemplate: "english-tool-{{version}}-chrome.zip" },
   vite: () => ({ plugins: [preact()] }),
   hooks: {
     "build:publicAssets": (_wxt, files) => {
