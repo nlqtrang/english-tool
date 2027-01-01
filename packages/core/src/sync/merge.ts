@@ -41,6 +41,31 @@ function newerContent(a: Card, b: Card): Card {
   return compareStrings(contentJson(a), contentJson(b)) <= 0 ? a : b;
 }
 
+/**
+ * Extras carry-over: a backfill writes `data.extras` without bumping `updatedAt`, so a
+ * content winner may lack extras that another copy of the same identity has. The winner
+ * takes them. With several candidates the newest copy wins, tie → smaller canonical JSON of
+ * the extras, so the result does not depend on argument or fold order.
+ */
+function withCarriedExtras(base: Card, others: Card[]): Card {
+  if (base.data === null || base.data.extras !== undefined) return base;
+  const key = cardKey(base.headword, base.senseKey);
+  let best: Card | undefined;
+  for (const other of others) {
+    if (other.data?.extras === undefined || cardKey(other.headword, other.senseKey) !== key) continue;
+    if (
+      !best ||
+      other.updatedAt > best.updatedAt ||
+      (other.updatedAt === best.updatedAt &&
+        compareStrings(canonicalJson(other.data.extras), canonicalJson(best.data?.extras)) < 0)
+    ) {
+      best = other;
+    }
+  }
+  const extras = best?.data?.extras;
+  return extras === undefined ? base : { ...base, data: { ...base.data, extras } };
+}
+
 /** Later review wins (never reviewed lowest), tie → more reps, tie → smaller canonical JSON. */
 export function pickSchedule(a: ScheduleState, b: ScheduleState): ScheduleState {
   const ra = a.lastReview ?? Number.NEGATIVE_INFINITY;
@@ -93,7 +118,7 @@ export function mergeCard(a: Card, b: Card): Card {
     if (b.deletedAt === null) return a;
     return pickTombstone(a, b);
   }
-  const base = newerContent(a, b);
+  const base = withCarriedExtras(newerContent(a, b), [a, b]);
   return {
     ...base,
     contexts: unionContexts([a.contexts, b.contexts]),
@@ -134,7 +159,7 @@ function pickGeminiKey(a: Stamped<string | null>, b: Stamped<string | null>): St
  * contexts and `setIds` are unioned, `productive` is OR-ed, schedules use pickSchedule.
  */
 function foldGroup(survivor: Card, group: Card[]): Card {
-  const base = group.reduce(newerContent);
+  const base = withCarriedExtras(group.reduce(newerContent), group);
   const maxUpdatedAt = Math.max(...group.map((c) => c.updatedAt));
   const extraSetIds = [...new Set(group.flatMap((c) => c.setIds))]
     .filter((id) => !base.setIds.includes(id))
