@@ -37,6 +37,8 @@ const EXPIRY_MARGIN_MS = 60_000;
 export function createAuthClient(deps: AuthClientDeps): AuthClient {
   const { fetchFn, workerUrl, store, now } = deps;
   let inFlight: Promise<string> | null = null;
+  /** Bumped by signOut(): a refresh that started before it must not write tokens back. */
+  let signOuts = 0;
 
   async function readTokens(): Promise<StoredTokens | null> {
     const raw = await store.get<unknown>(TOKENS_STORAGE_KEY);
@@ -82,8 +84,10 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
   }
 
   async function refresh(tokens: StoredTokens): Promise<string> {
+    const startedAt = signOuts;
     try {
       const res = await callWorker("/refresh", { refreshToken: tokens.refreshToken });
+      if (startedAt !== signOuts) throw new AuthError("signed-out", "Signed out during refresh");
       await store.set<StoredTokens>(TOKENS_STORAGE_KEY, {
         accessToken: res.accessToken,
         expiresAt: now() + res.expiresIn * 1000,
@@ -127,6 +131,9 @@ export function createAuthClient(deps: AuthClientDeps): AuthClient {
     },
 
     async signOut() {
+      signOuts++;
+      // A refresh already past its check may still be writing tokens; let it land first.
+      if (inFlight) await inFlight.catch(() => undefined);
       const tokens = await readTokens();
       if (tokens) {
         try {

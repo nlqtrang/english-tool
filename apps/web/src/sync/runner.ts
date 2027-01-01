@@ -107,7 +107,9 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
     void exclusive(async () => {
       enrichQueued = false;
       try {
-        const done = await enrichAllPending(app.repo, app.lookupDeps, app.now());
+        // No lock: this whole run already holds `exclusive` (passing it would deadlock).
+        const { fetchFn, getApiKey } = app.lookupDeps;
+        const done = await enrichAllPending(app.repo, { fetchFn, getApiKey, now: app.now });
         // Enriched cards are a local change: the debounce below picks them up for sync.
         if (done > 0) app.changed();
       } catch {

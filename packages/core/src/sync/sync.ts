@@ -22,6 +22,11 @@ export interface SyncDeps {
   kv: KeyValueStore;
   drive: DriveClient;
   now: () => number;
+  /**
+   * Serializes the local apply (read current cards, merge, write) with the caller's other
+   * card writes. Without one, the apply runs directly.
+   */
+  lock?: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
 export type SyncResult = { ok: true; cardsChanged: number; pushed: boolean } | { ok: false; error: SyncErrorKind };
@@ -115,7 +120,7 @@ async function run(deps: SyncDeps, state: MetaState): Promise<{ cardsChanged: nu
     const local = await readLocal(deps.local, state.meta, deps.now());
     const mergedRaw = mergeSnapshots(local, remote?.snapshot ?? EMPTY_SNAPSHOT);
     const merged = remote ? mergedRaw : claimUnstamped(mergedRaw, deps.now());
-    cardsChanged += await applyLocal(deps.local, merged);
+    cardsChanged += await (deps.lock ? deps.lock(() => applyLocal(deps.local, merged)) : applyLocal(deps.local, merged));
     // Local now holds the merged settings/key, so their stamps are the new baseline even if
     // the push below fails.
     await saveMeta(deps.kv, state, {

@@ -47,7 +47,8 @@ export function Add() {
   const [lookupFailed, setLookupFailed] = useState(false);
 
   useEffect(() => {
-    void enrichAllPending(app.repo, app.lookupDeps, app.now())
+    const { fetchFn, getApiKey } = app.lookupDeps;
+    void enrichAllPending(app.repo, { fetchFn, getApiKey, now: app.now })
       .then((n) => {
         if (n > 0) app.changed();
       })
