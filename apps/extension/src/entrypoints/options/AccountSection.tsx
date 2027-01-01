@@ -11,6 +11,7 @@ const SYNC_ERROR_KEY: Record<SyncErrorKind, SharedKey> = {
   offline: "sync.offline",
   "drive-error": "sync.driveError",
   "bad-file": "sync.badFile",
+  "too-new": "sync.tooNewExtension",
 };
 
 /** How often the open options page re-reads the sync status (background syncs run on alarms). */

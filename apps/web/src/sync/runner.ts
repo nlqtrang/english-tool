@@ -217,6 +217,7 @@ export function createSyncRunner(app: App, auth: AuthClient): StartableSyncRunne
           return;
         case "drive-error":
         case "bad-file":
+        case "too-new":
           // The next change, manual sync, or visibility trigger tries again.
           rerun = false;
           publish({ state: "error", error: result.error });

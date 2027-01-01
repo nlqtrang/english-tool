@@ -19,13 +19,14 @@ export const ACCOUNT_KEYS = {
   signOut: { keys: ["o", "O"], label: "Shift+O", shift: true },
 } as const;
 
-type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile";
+type SyncErrorKey = "sync.signedOut" | "sync.reauth" | "sync.offline" | "sync.driveError" | "sync.badFile" | "sync.tooNewWeb";
 const ERROR_KEY: Record<SyncErrorKind, SyncErrorKey> = {
   "signed-out": "sync.signedOut",
   reauth: "sync.reauth",
   offline: "sync.offline",
   "drive-error": "sync.driveError",
   "bad-file": "sync.badFile",
+  "too-new": "sync.tooNewWeb",
 };
 
 function Pending({ text }: { text: string }) {

@@ -23,7 +23,10 @@ export interface SyncFile extends SyncSnapshot {
   writtenAt: number;
 }
 
-export type SyncErrorKind = "signed-out" | "reauth" | "offline" | "drive-error" | "bad-file";
+/** The newest Drive file `version` this build can read; a larger one means a newer build wrote it. */
+export const SUPPORTED_SYNC_VERSION = 1;
+
+export type SyncErrorKind = "signed-out" | "reauth" | "offline" | "drive-error" | "bad-file" | "too-new";
 
 export interface SyncMeta {
   fileId: string | null;
@@ -52,7 +55,7 @@ export const SyncFileSchema: z.ZodType<SyncFile> = z.object({
   geminiKey: StampedKeySchema,
 });
 
-export const SyncErrorKindSchema = z.enum(["signed-out", "reauth", "offline", "drive-error", "bad-file"]);
+export const SyncErrorKindSchema = z.enum(["signed-out", "reauth", "offline", "drive-error", "bad-file", "too-new"]);
 
 export const SyncMetaSchema: z.ZodType<SyncMeta> = z.object({
   fileId: z.string().min(1).nullable(),
