@@ -1,24 +1,5 @@
-:root {
-  --bg: #e8eaed;
-  --bar-bg: #ffffff;
-  --bar-fg: #1d2430;
-  --muted: #5d6675;
-  --border: #d5d9df;
-  --accent: #2f6fde;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #2a2d33;
-    --bar-bg: #1f232b;
-    --bar-fg: #e7eaf0;
-    --muted: #a3abb9;
-    --border: #363c48;
-    --accent: #6b9cff;
-    color-scheme: dark;
-  }
-}
+/* Viewer chrome uses the shared design tokens (tokens.css is imported by main.ts and
+   `applyTheme` sets data-theme on <html>). The PDF pages themselves are not recoloured. */
 
 * {
   box-sizing: border-box;
@@ -27,8 +8,9 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 14px/1.45 var(--font);
 }
 
 .bar {
@@ -37,11 +19,13 @@ body {
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  background: var(--bar-bg);
-  color: var(--bar-fg);
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-1) var(--space-4);
+  background: var(--surface);
+  color: var(--text);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .name {
@@ -58,18 +42,25 @@ body {
 
 .escape {
   flex: none;
+  min-height: var(--tap);
   margin-left: auto;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bar-bg);
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--accent);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.escape:hover {
+  background: var(--accent-soft);
 }
 
 .escape:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -85,12 +76,14 @@ body {
   padding: 16px;
 }
 
-/* One PDF page: canvas underneath, transparent selectable text on top. */
+/* One PDF page: canvas underneath, transparent selectable text on top. The page stays white
+   in both themes (it is the document, not chrome). */
 .page {
   position: relative;
   flex: none;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+  color: #181b22;
+  box-shadow: var(--shadow);
   --scale-round-x: 1px;
   --scale-round-y: 1px;
 }
@@ -104,11 +97,12 @@ body {
 .error {
   max-width: 640px;
   margin: 48px auto;
-  padding: 16px;
+  padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bar-bg);
-  color: var(--bar-fg);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Text layer — trimmed from pdfjs-dist/web/pdf_viewer.css (only what selection needs). */

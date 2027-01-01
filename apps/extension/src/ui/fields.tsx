@@ -1,17 +1,31 @@
-import type { FieldId, LookupResult, Register } from "@english-tool/core";
+import type { FieldId, LookupResult, Register, Synonym } from "@english-tool/core";
+import { IconSpeak, sharedStrings, useT, type Params, type SharedKey } from "@english-tool/ui";
 
-export const REGISTER_LABEL: Record<Register, { icon: string; label: string }> = {
-  common: { icon: "🗣", label: "Thông dụng" },
-  formal: { icon: "📝", label: "Trang trọng" },
-  academic: { icon: "🎓", label: "Học thuật" },
-  unclassified: { icon: "·", label: "Chưa phân loại" },
+type T = (key: SharedKey, params?: Params) => string;
+
+const REGISTER_ICON: Record<Register, string> = {
+  common: "🗣",
+  formal: "📝",
+  academic: "🎓",
+  unclassified: "·",
 };
 
-export function RegisterBadge({ register }: { register: Register }) {
-  const r = REGISTER_LABEL[register];
+function RegisterBadge({ register, t }: { register: Register; t: T }) {
+  const label = t(`register.${register}`);
   return (
-    <span class={`et-badge et-reg-${register}`} title={r.label}>
-      {r.icon} {r.label}
+    <span class={`et-badge et-reg-${register}`} title={label}>
+      <span aria-hidden="true">{REGISTER_ICON[register]}</span> {label}
+    </span>
+  );
+}
+
+/** Icon-only register marker for list items, with the name for assistive tech. */
+function RegMark({ register, t }: { register: Register; t: T }) {
+  const label = t(`register.${register}`);
+  return (
+    <span class="et-syn-icon" title={label}>
+      <span aria-hidden="true">{REGISTER_ICON[register]}</span>
+      <span class="et-sr-only">{label}</span>
     </span>
   );
 }
@@ -32,11 +46,32 @@ function speakTts(text: string) {
   speechSynthesis.speak(u);
 }
 
+function SynonymList({ items, t }: { items: Synonym[]; t: T }) {
+  return (
+    <ul class="et-list">
+      {items.map((syn) => (
+        <li key={syn.text} class="et-syn" title={syn.definitionEn}>
+          <RegMark register={syn.register} t={t} />
+          <span class="et-grow">
+            <strong lang="en">{syn.text}</strong> <span class="et-muted">{syn.meaningVi}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Renders one field of a lookup result. Strings are rendered as text only (never HTML). */
 export function Field({ id, result, context }: { id: FieldId; result: LookupResult; context: string }) {
+  const t = useT(sharedStrings);
+  const extras = result.extras;
   switch (id) {
     case "headword":
-      return <div class="et-headword">{result.headword}</div>;
+      return (
+        <div class="et-headword" lang="en">
+          {result.headword}
+        </div>
+      );
     case "partOfSpeech":
       return result.partOfSpeech ? <span class="et-pos">{result.partOfSpeech}</span> : null;
     case "ipa":
@@ -44,15 +79,15 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
         <span class="et-ipa">
           {result.ipa ? <span>{result.ipa}</span> : null}
           {result.kind !== "sentence" ? (
-            <button type="button" class="et-icon-btn" aria-label="Nghe phát âm" onClick={() => speak(result)}>
-              🔊
+            <button type="button" class="et-icon-btn" aria-label={t("speak")} title={t("speak")} onClick={() => speak(result)}>
+              <IconSpeak size={20} />
             </button>
           ) : null}
         </span>
       );
     case "register":
       // "unclassified" only means Gemini has not filled it yet — not worth a badge.
-      return result.register === "unclassified" ? null : <RegisterBadge register={result.register} />;
+      return result.register === "unclassified" ? null : <RegisterBadge register={result.register} t={t} />;
     case "meaningVi":
       return result.meaningVi ? (
         <p class="et-meaning">
@@ -62,7 +97,7 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
       ) : null;
     case "definitionEn":
       return result.definitionEn ? (
-        <p class="et-definition">
+        <p class="et-definition" lang="en">
           <span class="et-flag" aria-hidden="true">EN</span>
           {result.definitionEn}
         </p>
@@ -70,47 +105,88 @@ export function Field({ id, result, context }: { id: FieldId; result: LookupResu
     case "contextMeaningVi":
       return result.contextMeaningVi && result.contextMeaningVi !== result.meaningVi ? (
         <p class="et-context-meaning">
-          <span class="et-label">Nghĩa trong câu</span>
+          <span class="et-label">{t("field.contextMeaningVi")}</span>
           {result.contextMeaningVi}
         </p>
       ) : null;
     case "contextSentence":
-      return context ? <blockquote class="et-context">{context}</blockquote> : null;
+      return context ? (
+        <blockquote class="et-context" lang="en">
+          {context}
+        </blockquote>
+      ) : null;
+    case "prepositions":
+      return extras?.prepositions.length ? (
+        <section class="et-section">
+          <h4 class="et-label">{t("field.prepositions")}</h4>
+          <ul class="et-list">
+            {extras.prepositions.map((p) => (
+              <li key={p.pattern} class="et-item">
+                <span>
+                  <strong lang="en">{p.pattern}</strong> <span class="et-muted">{p.meaningVi}</span>
+                </span>
+                {p.example ? (
+                  <span class="et-example" lang="en">
+                    {p.example}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null;
+    case "wordFamily":
+      return extras?.wordFamily.length ? (
+        <section class="et-section">
+          <h4 class="et-label">{t("field.wordFamily")}</h4>
+          <ul class="et-list">
+            {extras.wordFamily.map((w) => (
+              <li key={`${w.word}|${w.partOfSpeech}`} class="et-item et-family">
+                <strong lang="en">{w.word}</strong>
+                {w.partOfSpeech ? <span class="et-tag">{w.partOfSpeech}</span> : null}
+                <span class="et-muted">{w.meaningVi}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null;
+    case "singleVerbs":
+      return extras?.singleVerbs.length ? (
+        <section class="et-section">
+          <h4 class="et-label">{t("field.singleVerbs")}</h4>
+          <SynonymList items={extras.singleVerbs} t={t} />
+        </section>
+      ) : null;
     case "senses":
       return result.senses.length ? (
         <div class="et-senses">
           {result.senses.map((s) => (
-            <section
-              key={s.senseKey}
-              class={s.senseKey === result.contextSenseKey ? "et-sense et-sense-current" : "et-sense"}
-            >
+            <section key={s.senseKey} class={s.senseKey === result.contextSenseKey ? "et-sense et-sense-current" : "et-sense"}>
               <h4 class="et-sense-title">
-                Đồng nghĩa · {s.label} <span class="et-sense-vi">({s.meaningVi})</span>
+                {t("field.senses")} · <span lang="en">{s.label}</span> <span class="et-muted">({s.meaningVi})</span>
               </h4>
-              <ul class="et-syn-list">
-                {s.synonyms.map((syn) => (
-                  <li key={syn.text} class="et-syn" title={syn.definitionEn}>
-                    <span class="et-syn-icon" title={REGISTER_LABEL[syn.register].label}>
-                      {REGISTER_LABEL[syn.register].icon}
-                    </span>
-                    <span class="et-syn-text">{syn.text}</span>
-                    <span class="et-syn-vi">{syn.meaningVi}</span>
-                  </li>
-                ))}
-              </ul>
+              <SynonymList items={s.synonyms} t={t} />
             </section>
           ))}
         </div>
       ) : null;
     case "examples":
       return result.examples.length ? (
-        <ul class="et-examples">
-          {result.examples.map((ex) => (
-            <li key={ex.text}>
-              <span class="et-syn-icon">{REGISTER_LABEL[ex.register].icon}</span> {ex.text}
-            </li>
-          ))}
-        </ul>
+        <section class="et-section">
+          <h4 class="et-label">{t("field.examples")}</h4>
+          <ul class="et-list">
+            {result.examples.map((ex) => (
+              <li key={ex.text} class="et-syn">
+                <RegMark register={ex.register} t={t} />
+                <span class="et-grow" lang="en">
+                  {ex.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null;
+    default:
+      return null;
   }
 }
