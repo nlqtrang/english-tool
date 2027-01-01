@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import {
   exportBackup,
   geminiLookup,
@@ -6,12 +6,25 @@ import {
   isLookupError,
   type DisplayMode,
   type Lang,
+  type LookupTrigger,
+  type Settings as SettingsValue,
   type ThemeSetting,
 } from "@english-tool/core";
 import {
+  IconAlert,
+  IconCards,
+  IconCheck,
+  IconDownload,
+  IconExternal,
+  IconGlobe,
+  IconInfo,
+  IconKey,
   IconMonitor,
   IconMoon,
+  IconSearch,
   IconSun,
+  IconUpload,
+  IconWarning,
   sharedStrings,
   translate,
   useLang,
@@ -21,25 +34,208 @@ import {
 import { GEMINI_KEY, useApp, useData } from "../state/app";
 import { shellStrings } from "../ui/strings";
 import { showToast } from "../ui/Toast";
-import { Account } from "./settings/Account";
+import { ACCOUNT_KEYS, Account } from "./settings/Account";
+import { Choices, SectionHead } from "./settings/parts";
+import { settingsStrings, type SettingsKey } from "./settings/strings";
+import "./settings/settings.css";
 
-const SHORTCUTS: [string, string][] = [
-  ["Xem mặt sau", "Space / Enter"],
-  ["Chấm điểm Quên / Khó / Nhớ / Dễ", "1 / 2 / 3 / 4"],
-  ["Đảo chiều (cả phiên)", "D"],
-  ["Đầy đủ / Ngắn gọn (lưu vào cài đặt)", "M"],
-  ["Bật/tắt \"Muốn dùng được từ này\"", "P"],
-  ["Phát âm", "R"],
-  ["Sửa thẻ", "E"],
-  ["Trang Thẻ: tìm kiếm", "/"],
-  ["Trang Thẻ: di chuyển chọn", "J / K"],
-  ["Trang Thẻ: mở thẻ", "Enter"],
-  ["Trang sửa thẻ: lưu", "Ctrl+S"],
-];
+type SettingsPatch = Partial<SettingsValue>;
 
-interface KeyStatus {
-  ok: boolean;
-  text: string;
+/**
+ * Every settings change goes through `updateSettings` (read-modify-write under the cross-tab
+ * write lock). A language change confirms in the new language.
+ */
+function useSaveSettings(): (patch: SettingsPatch) => Promise<void> {
+  const app = useApp();
+  const lang = useLang();
+  const ts = useT(sharedStrings);
+  return async (patch) => {
+    try {
+      await app.updateSettings(patch);
+      showToast(translate(shellStrings, patch.language ?? lang, "saved"), "ok");
+    } catch {
+      showToast(ts("error.saveFailed"), "error");
+    }
+  };
+}
+
+type KeyCheck = "ok" | "noKey" | "invalidKey" | "quota" | "offline" | "badResponse";
+
+const CHECK_TONE: Record<KeyCheck, "ok" | "warn" | "error"> = {
+  ok: "ok",
+  noKey: "warn",
+  invalidKey: "error",
+  quota: "warn",
+  offline: "error",
+  badResponse: "error",
+};
+
+function GeminiSection({ geminiKey }: { geminiKey: string | null }) {
+  const app = useApp();
+  const t = useT(settingsStrings);
+  const ts = useT(sharedStrings);
+  const [draft, setDraft] = useState("");
+  const [check, setCheck] = useState<KeyCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const runCheck = async (key: string | null) => {
+    if (!key) {
+      setCheck("noKey");
+      return;
+    }
+    setChecking(true);
+    try {
+      await geminiLookup({ text: "hello", context: "" }, key, app.lookupDeps.fetchFn);
+      setCheck("ok");
+    } catch (e) {
+      const kind = isLookupError(e) ? e.kind : "bad-response";
+      setCheck(kind === "invalid-key" ? "invalidKey" : kind === "quota" ? "quota" : kind === "offline" ? "offline" : "badResponse");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  // Sync applies a remote key with a compare-and-set under the write lock: key writes take it too.
+  const save = async () => {
+    const key = draft.trim();
+    if (!key) return;
+    try {
+      await app.withWriteLock(() => app.kv.set(GEMINI_KEY, key));
+    } catch {
+      showToast(ts("error.saveFailed"), "error");
+      return;
+    }
+    setDraft("");
+    app.changed();
+    showToast(t("gemini.saved"), "ok");
+    await runCheck(key);
+  };
+
+  const remove = async () => {
+    try {
+      await app.withWriteLock(() => app.kv.remove(GEMINI_KEY));
+    } catch {
+      showToast(ts("error.saveFailed"), "error");
+      return;
+    }
+    setCheck(null);
+    app.changed();
+    showToast(t("gemini.removed"), "ok");
+  };
+
+  const tone = check ? CHECK_TONE[check] : null;
+  const ToneIcon = tone === "ok" ? IconCheck : tone === "warn" ? IconWarning : IconAlert;
+
+  return (
+    <section class="surface set-section" aria-labelledby="set-gemini">
+      <SectionHead id="set-gemini" Icon={IconKey} title={t("gemini.title")} intro={t("gemini.intro")}>
+        <span class={geminiKey ? "chip chip-ok set-head-chip" : "chip set-head-chip"}>
+          {geminiKey ? t("gemini.hasKey") : t("gemini.noKey")}
+        </span>
+      </SectionHead>
+      <form
+        class="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div class="field">
+          <label class="field-label" for="gemini-key">
+            {t("gemini.keyLabel")}
+          </label>
+          <input
+            id="gemini-key"
+            type="password"
+            autocomplete="off"
+            spellcheck={false}
+            placeholder={geminiKey ? t("gemini.placeholderSaved") : t("gemini.placeholderNew")}
+            value={draft}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+          />
+          <p class="field-hint">{t("gemini.storage")}</p>
+        </div>
+        <div class="row">
+          <button type="submit" class="btn-primary" disabled={!draft.trim()}>
+            {ts("action.save")}
+            <kbd class="kbd-hint" aria-hidden="true">
+              Enter
+            </kbd>
+          </button>
+          <button type="button" disabled={checking} onClick={() => void runCheck(geminiKey)}>
+            {checking ? t("gemini.checking") : t("gemini.check")}
+          </button>
+          {geminiKey ? (
+            <button type="button" class="btn-danger" onClick={() => void remove()}>
+              {t("gemini.remove")}
+            </button>
+          ) : null}
+          <a class="btn btn-ghost" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">
+            {t("gemini.getKey")}
+            <IconExternal size={16} />
+          </a>
+        </div>
+      </form>
+      {check && tone ? (
+        <div class={`notice notice-${tone}`} role="status">
+          <ToneIcon />
+          <p>{t(`gemini.status.${check}`)}</p>
+        </div>
+      ) : null}
+      <details class="set-details" open={!geminiKey}>
+        <summary>{t("gemini.stepsTitle")}</summary>
+        <ol class="set-steps">
+          <li>{t("gemini.step1")}</li>
+          <li>{t("gemini.step2")}</li>
+          <li>{t("gemini.step3")}</li>
+        </ol>
+      </details>
+    </section>
+  );
+}
+
+function DisplaySection({ settings }: { settings: SettingsValue }) {
+  const t = useT(settingsStrings);
+  const save = useSaveSettings();
+  const pick = (displayMode: DisplayMode) => {
+    if (displayMode !== settings.displayMode) void save({ displayMode });
+  };
+  return (
+    <section class="surface set-section" aria-labelledby="set-display">
+      <SectionHead id="set-display" Icon={IconCards} title={t("display.title")} intro={t("display.intro")} />
+      <Choices
+        labelledBy="set-display"
+        current={settings.displayMode}
+        onPick={pick}
+        options={[
+          { value: "full", title: t("display.full"), hint: t("display.fullHint") },
+          { value: "compact", title: t("display.compact"), hint: t("display.compactHint") },
+        ]}
+      />
+    </section>
+  );
+}
+
+function LookupSection({ settings }: { settings: SettingsValue }) {
+  const t = useT(settingsStrings);
+  const save = useSaveSettings();
+  const pick = (lookupTrigger: LookupTrigger) => {
+    if (lookupTrigger !== settings.lookupTrigger) void save({ lookupTrigger });
+  };
+  return (
+    <section class="surface set-section" aria-labelledby="set-lookup">
+      <SectionHead id="set-lookup" Icon={IconSearch} title={t("lookup.title")} intro={t("lookup.intro")} />
+      <Choices
+        labelledBy="set-lookup"
+        current={settings.lookupTrigger}
+        onPick={pick}
+        options={[
+          { value: "auto", title: t("lookup.auto"), hint: t("lookup.autoHint") },
+          { value: "shortcut", title: t("lookup.shortcut"), hint: t("lookup.shortcutHint") },
+        ]}
+      />
+    </section>
+  );
 }
 
 const LANGUAGES: Lang[] = ["vi", "en"];
@@ -50,41 +246,30 @@ const THEMES: { theme: ThemeSetting; Icon: IconComponent }[] = [
 ];
 
 /** Language and theme apply to the whole app at once (the root re-reads settings on change). */
-function AppearanceSection() {
-  const app = useApp();
-  const { settings } = useData();
+function AppearanceSection({ settings }: { settings: SettingsValue }) {
   const t = useT(shellStrings);
-  const ts = useT(sharedStrings);
-  const uiLang = useLang();
-  const save = async (patch: { language: Lang } | { theme: ThemeSetting }) => {
-    try {
-      await app.repo.putSettings({ ...(await app.repo.getSettings()), ...patch });
-      app.changed();
-      // After a language change, confirm in the new language.
-      const lang = "language" in patch ? patch.language : uiLang;
-      showToast(translate(shellStrings, lang, "saved"), "ok");
-    } catch {
-      showToast(ts("error.saveFailed"), "error");
-    }
-  };
+  const ts = useT(settingsStrings);
+  const save = useSaveSettings();
   return (
-    <section class="card-section">
-      <h2>{t("appearance.title")}</h2>
-      <div class="stack">
+    <section class="surface set-section" aria-labelledby="set-appearance">
+      <SectionHead id="set-appearance" Icon={IconGlobe} title={t("appearance.title")} intro={ts("appearance.intro")} />
+      <div class="set-appearance">
         <div class="field">
           <span class="field-label" id="set-language">
             {t("appearance.language")}
           </span>
           <div class="seg" role="group" aria-labelledby="set-language">
-            {LANGUAGES.map((lang) => (
+            {LANGUAGES.map((language) => (
               <button
-                key={lang}
+                key={language}
                 type="button"
-                lang={lang}
-                aria-pressed={settings.language === lang}
-                onClick={() => void save({ language: lang })}
+                lang={language}
+                aria-pressed={settings.language === language}
+                onClick={() => {
+                  if (language !== settings.language) void save({ language });
+                }}
               >
-                {t(`language.${lang}`)}
+                {t(`language.${language}`)}
               </button>
             ))}
           </div>
@@ -99,7 +284,9 @@ function AppearanceSection() {
                 key={theme}
                 type="button"
                 aria-pressed={settings.theme === theme}
-                onClick={() => void save({ theme })}
+                onClick={() => {
+                  if (theme !== settings.theme) void save({ theme });
+                }}
               >
                 <Icon size={18} />
                 {t(`theme.${theme}`)}
@@ -112,217 +299,194 @@ function AppearanceSection() {
   );
 }
 
-function DisplaySection() {
-  const app = useApp();
-  const { settings } = useData();
-  const set = async (mode: DisplayMode) => {
-    await app.repo.putSettings({ ...(await app.repo.getSettings()), displayMode: mode });
-    app.changed();
-    showToast("Đã lưu ✓");
-  };
-  return (
-    <section class="card-section">
-      <h2>Hiển thị</h2>
-      <div class="seg" role="group" aria-label="Chế độ hiển thị">
-        <button type="button" aria-pressed={settings.displayMode === "full"} onClick={() => void set("full")}>
-          Đầy đủ
-        </button>
-        <button type="button" aria-pressed={settings.displayMode === "compact"} onClick={() => void set("compact")}>
-          Ngắn gọn
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function GeminiSection() {
-  const app = useApp();
-  const { geminiKey } = useData();
-  const [draft, setDraft] = useState("");
-  const [status, setStatus] = useState<KeyStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const check = async (key: string | null) => {
-    if (!key) {
-      setStatus({ ok: false, text: "Chưa có key (dùng từ điển miễn phí)" });
-      return;
-    }
-    setBusy(true);
-    try {
-      await geminiLookup({ text: "hello", context: "" }, key, app.lookupDeps.fetchFn);
-      setStatus({ ok: true, text: "Key hoạt động ✓" });
-    } catch (e) {
-      const kind = isLookupError(e) ? e.kind : "bad-response";
-      const text =
-        kind === "invalid-key"
-          ? "Key không hợp lệ"
-          : kind === "quota"
-            ? "Key hợp lệ nhưng đã hết quota"
-            : kind === "offline"
-              ? "Không kết nối được tới Gemini"
-              : "Gemini trả về dữ liệu lạ, thử lại sau";
-      setStatus({ ok: false, text });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async () => {
-    const key = draft.trim();
-    if (!key) return;
-    await app.kv.set(GEMINI_KEY, key);
-    setDraft("");
-    app.changed();
-    showToast("Đã lưu ✓");
-    await check(key);
-  };
-
-  const remove = async () => {
-    await app.kv.remove(GEMINI_KEY);
-    setStatus(null);
-    app.changed();
-    showToast("Đã xóa key");
-  };
-
-  return (
-    <section class="card-section">
-      <h2>Gemini key</h2>
-      <p class="muted">
-        Key được lưu trên thiết bị này và đồng bộ qua Google Drive của bạn khi bạn đăng nhập
-        {geminiKey ? " (đã có key)" : ""}. Không có key vẫn tra từ được bằng từ điển miễn phí.
-      </p>
-      <label for="gemini-key">API key</label>
-      <input
-        id="gemini-key"
-        type="password"
-        autocomplete="off"
-        placeholder={geminiKey ? "••••••••••••" : "Dán key vào đây"}
-        value={draft}
-        onInput={(e) => setDraft(e.currentTarget.value)}
-      />
-      <div class="row" style="margin-top:8px">
-        <button type="button" class="primary" disabled={!draft.trim()} onClick={() => void save()}>
-          Lưu
-        </button>
-        <button type="button" disabled={busy} onClick={() => void check(geminiKey)}>
-          {busy ? "Đang kiểm tra…" : "Kiểm tra"}
-        </button>
-        {geminiKey ? (
-          <button type="button" onClick={() => void remove()}>
-            Xóa key
-          </button>
-        ) : null}
-        <a class="btn" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">
-          Lấy key miễn phí
-        </a>
-      </div>
-      {status ? (
-        <p class={status.ok ? "status-ok" : "status-bad"} role="status">
-          {status.text}
-        </p>
-      ) : null}
-      <ol class="steps">
-        <li>Mở trang "Lấy key miễn phí" và đăng nhập bằng tài khoản Google.</li>
-        <li>Bấm "Create API key", rồi sao chép key.</li>
-        <li>Dán key vào ô trên và bấm Lưu.</li>
-      </ol>
-    </section>
-  );
-}
+type BackupMessage = { tone: "ok"; cards: number; sets: number } | { tone: "error" };
 
 function BackupSection() {
   const app = useApp();
-  const [summary, setSummary] = useState<string | null>(null);
+  const t = useT(settingsStrings);
+  const [message, setMessage] = useState<BackupMessage | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const doExport = async () => {
-    const json = await exportBackup(app.repo, app.now());
-    const day = new Date(app.now()).toISOString().slice(0, 10);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `english-tool-backup-${day}.json`;
-    a.click();
-    // Revoking right after click() can cancel the download in Safari.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      const json = await exportBackup(app.repo, app.now());
+      const day = new Date(app.now()).toISOString().slice(0, 10);
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `english-tool-backup-${day}.json`;
+      a.click();
+      // Revoking right after click() can cancel the download in Safari.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      showToast(t("backup.exportFailed"), "error");
+    }
   };
 
+  // importBackup merges cards and sets only; it does not apply the file's settings.
   const doImport = async (file: File) => {
     try {
       const counts = await importBackup(app.repo, await file.text(), app.now());
       app.changed();
-      setSummary(`Đã nhập ${counts.cards} thẻ và ${counts.sets} bộ thẻ.`);
-      showToast("Đã nhập ✓");
+      setMessage({ tone: "ok", ...counts });
+      showToast(t("backup.importedToast"), "ok");
     } catch {
-      setSummary(null);
-      showToast("Không đọc được file sao lưu");
+      setMessage({ tone: "error" });
     }
   };
 
   return (
-    <section class="card-section">
-      <h2>Sao lưu</h2>
+    <section class="surface set-section" aria-labelledby="set-backup">
+      <SectionHead id="set-backup" Icon={IconDownload} title={t("backup.title")} intro={t("backup.intro")} />
       <div class="row">
         <button type="button" onClick={() => void doExport()}>
-          Xuất
+          <IconDownload size={18} />
+          {t("backup.export")}
         </button>
-        <label class="btn file-btn">
-          Nhập
-          <input
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => {
-              const input = e.currentTarget;
-              const file = input.files?.[0];
-              if (file) void doImport(file);
-              input.value = "";
-            }}
-          />
-        </label>
+        <button type="button" onClick={() => fileInput.current?.click()}>
+          <IconUpload size={18} />
+          {t("backup.import")}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const file = input.files?.[0];
+            input.value = "";
+            if (file) void doImport(file);
+          }}
+        />
       </div>
-      {summary ? <p role="status">{summary}</p> : null}
+      {message ? (
+        <div class={`notice notice-${message.tone}`} role="status">
+          {message.tone === "ok" ? <IconCheck /> : <IconAlert />}
+          <p>{message.tone === "ok" ? t("backup.imported", { cards: message.cards, sets: message.sets }) : t("backup.invalid")}</p>
+        </div>
+      ) : null}
     </section>
   );
 }
 
+const SHORTCUT_GROUPS: { title: SettingsKey; rows: [SettingsKey, string][] }[] = [
+  {
+    title: "keys.group.review",
+    rows: [
+      ["keys.flip", "Space / Enter"],
+      ["keys.rate", "1 / 2 / 3 / 4"],
+      ["keys.direction", "D"],
+      ["keys.mode", "M"],
+      ["keys.want", "P"],
+      ["keys.speak", "R"],
+      ["keys.edit", "E"],
+    ],
+  },
+  {
+    title: "keys.group.cards",
+    rows: [
+      ["keys.search", "/"],
+      ["keys.move", "J / K"],
+      ["keys.open", "Enter"],
+      ["keys.save", "Ctrl+S"],
+    ],
+  },
+  {
+    title: "keys.group.account",
+    rows: [
+      ["keys.signIn", ACCOUNT_KEYS.signIn.label],
+      ["keys.syncNow", ACCOUNT_KEYS.syncNow.label],
+      ["keys.signOut", ACCOUNT_KEYS.signOut.label],
+    ],
+  },
+];
+
 function ShortcutsSection() {
+  const t = useT(settingsStrings);
   return (
-    <section class="card-section">
-      <h2>Phím tắt</h2>
-      <table class="keys">
-        <thead>
-          <tr>
-            <th>Thao tác</th>
-            <th>Phím</th>
-          </tr>
-        </thead>
-        <tbody>
-          {SHORTCUTS.map(([action, key]) => (
-            <tr key={action}>
-              <td>{action}</td>
-              <td>
-                <kbd>{key}</kbd>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <section class="surface set-section" aria-labelledby="set-keys">
+      <SectionHead id="set-keys" Icon={IconInfo} title={t("keys.title")} intro={t("keys.intro")} />
+      <div class="set-keys">
+        {SHORTCUT_GROUPS.map((group) => (
+          <table key={group.title} class="set-keys-table">
+            <caption>{t(group.title)}</caption>
+            <thead class="sr-only">
+              <tr>
+                <th scope="col">{t("keys.action")}</th>
+                <th scope="col">{t("keys.key")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.rows.map(([action, key]) => (
+                <tr key={action}>
+                  <td>{t(action)}</td>
+                  <td>
+                    <kbd>{key}</kbd>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
     </section>
   );
 }
 
 export function Settings() {
+  const t = useT(settingsStrings);
+  const ts = useT(sharedStrings);
+  const { settings, geminiKey, ready, error } = useData();
+
+  let dataSections;
+  if (!ready && error) {
+    dataSections = (
+      <div class="surface state state-error" role="alert">
+        <span class="state-icon">
+          <IconAlert size={28} />
+        </span>
+        <p class="state-title">{t("load.error")}</p>
+        <div class="state-actions">
+          <button type="button" onClick={() => location.reload()}>
+            {t("load.reload")}
+          </button>
+        </div>
+      </div>
+    );
+  } else if (!ready) {
+    dataSections = (
+      <div class="surface state state-loading" role="status">
+        <span class="spinner" aria-hidden="true" />
+        <p class="state-text">{ts("state.loading")}</p>
+      </div>
+    );
+  } else {
+    dataSections = (
+      <>
+        {error ? (
+          <div class="notice notice-error" role="alert">
+            <IconAlert />
+            <p>{t("load.errorKept")}</p>
+          </div>
+        ) : null}
+        <GeminiSection geminiKey={geminiKey} />
+        <DisplaySection settings={settings} />
+        <LookupSection settings={settings} />
+        <AppearanceSection settings={settings} />
+      </>
+    );
+  }
+
   return (
-    <>
-      <h1>Cài đặt</h1>
-      <AppearanceSection />
-      <DisplaySection />
-      <GeminiSection />
-      <section class="card-section">
-        <h2>Tài khoản Google</h2>
+    <div class="settings">
+      <h1>{t("page.title")}</h1>
+      <div class="stack-lg">
         <Account />
-      </section>
-      <BackupSection />
-      <ShortcutsSection />
-    </>
+        {dataSections}
+        <BackupSection />
+        <ShortcutsSection />
+      </div>
+    </div>
   );
 }

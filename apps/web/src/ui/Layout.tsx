@@ -14,6 +14,7 @@ import {
   useT,
   type IconComponent,
 } from "@english-tool/ui";
+import { useSignInPhase } from "../auth/signin";
 import { href, type Route } from "../router";
 import { useNow, useSyncStatus, type SyncStatus as SyncStatusValue } from "../sync/runner";
 import { shellStrings, type ShellKey } from "./strings";
@@ -42,14 +43,22 @@ function toneOf(s: SyncStatusValue): Tone {
   }
 }
 
-/** Sync status pill; links to the account section in Settings. */
+/**
+ * Sync status pill; links to the account section in Settings. While the runner status still
+ * holds its "signed-out" placeholder, the sign-in phase decides (same rule as Account), so a
+ * code exchange or a signed-in start-up never reads as "signed out".
+ */
 function SyncStatus() {
   const t = useT(sharedStrings);
+  const ts = useT(shellStrings);
   const lang = useLang();
   const status = useSyncStatus();
+  const phase = useSignInPhase();
   const now = useNow(30_000, Date.now);
-  const label =
-    status.state === "signed-out"
+  const pending = phase === "exchanging" ? "auth.signingIn" : status.state === "signed-out" && phase === "starting" ? "auth.checking" : null;
+  const label = pending
+    ? ts(pending)
+    : status.state === "signed-out"
       ? t("sync.signedOut")
       : status.state === "syncing"
         ? t("sync.syncing")
@@ -58,7 +67,7 @@ function SyncStatus() {
           : status.error === "reauth"
             ? t("sync.reauth")
             : t("sync.error");
-  const tone = toneOf(status);
+  const tone: Tone = pending ? "busy" : toneOf(status);
   return (
     <a class={`sync-status sync-${tone}`} href={href({ page: "settings" })}>
       {tone === "ok" ? <IconCheck size={16} /> : null}
