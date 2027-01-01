@@ -42,7 +42,7 @@ export default defineConfig({
         description: "Save the selected text as a card",
       },
       "lookup-selection": {
-        suggested_key: { default: "Alt+Shift+D" },
+        suggested_key: { default: "Alt+Shift+L" },
         description: "Look up the selected text",
       },
     },

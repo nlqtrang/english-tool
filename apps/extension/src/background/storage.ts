@@ -28,3 +28,10 @@ export async function getGeminiKey(): Promise<string | null> {
   const v = out[GEMINI_KEY_STORAGE_KEY];
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
+
+/** Empty string removes the key. The key itself is never sent out of the background. */
+export async function setGeminiKey(key: string): Promise<void> {
+  const trimmed = key.trim();
+  if (trimmed) await browser.storage.local.set({ [GEMINI_KEY_STORAGE_KEY]: trimmed });
+  else await browser.storage.local.remove(GEMINI_KEY_STORAGE_KEY);
+}

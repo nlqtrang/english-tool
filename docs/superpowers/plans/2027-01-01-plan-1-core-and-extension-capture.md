@@ -23,7 +23,7 @@
 - The save shortcut never asks anything and never waits for the network.
 - Secrets (Gemini key) live only in the background; never in content scripts, logs, URLs. Gemini key sent via `x-goog-api-key` header.
 - Max selection length: 500 characters (longer → popup shows "Đoạn chọn quá dài (tối đa 500 ký tự)" and does nothing else).
-- Browser shortcuts (`chrome.commands`): `save-selection` = `Alt+Shift+S`, `lookup-selection` = `Alt+Shift+D`. In-popup keys: `S` save, `F` full/compact toggle, `P` toggle "I want to use this word", `Esc` close.
+- Browser shortcuts (`chrome.commands`): `save-selection` = `Alt+Shift+S`, `lookup-selection` = `Alt+Shift+L` (was `Alt+Shift+D`, which Chrome refuses to assign). In-popup keys: `S` save, `F` full/compact toggle, `P` toggle "I want to use this word", `Esc` close.
 
 ## Review Focus
 
@@ -333,7 +333,7 @@ export const GEMINI_KEY_STORAGE_KEY = "secret:geminiKey";
 
 **Interfaces:**
 - Consumes: `enrichPending`, `lookup`, `CardRepository`.
-- Produces: `enrichAllPending(repo, deps, now): Promise<number>`; manifest `commands` `save-selection` (`Alt+Shift+S`) and `lookup-selection` (`Alt+Shift+D`); background forwards a command to the active tab as `{ type: "command", name }` via `browser.tabs.sendMessage`.
+- Produces: `enrichAllPending(repo, deps, now): Promise<number>`; manifest `commands` `save-selection` (`Alt+Shift+S`) and `lookup-selection` (`Alt+Shift+L`); background forwards a command to the active tab as `{ type: "command", name }` via `browser.tabs.sendMessage`.
 
 - [ ] **Step 1:** `enrichAllPending` loops pending cards (oldest first, max 20 per run), calls `lookup` with the card's latest context; on success `enrichPending`; on `quota`/`offline` stop the run.
 - [ ] **Step 2:** Run it on `runtime.onStartup`, after every `save` of a pending card, and on a `chrome.alarms` alarm `enrich` every 15 minutes.

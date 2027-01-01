@@ -25,6 +25,7 @@ const ERROR_TEXT: Record<ErrorResponse["error"], string> = {
   "invalid-key": "Gemini key không hợp lệ.",
   "bad-response": "Kết quả tra cứu không đọc được. Thử lại sau.",
   "invalid-request": "Yêu cầu không hợp lệ.",
+  "invalid-file": "File không hợp lệ.",
   internal: "Có lỗi xảy ra. Thử lại sau.",
 };
 

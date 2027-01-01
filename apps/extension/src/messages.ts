@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   CaptureContextSchema,
   LookupResultSchema,
+  SettingsSchema,
   type Card,
+  type CardSet,
   type LookupErrorKind,
   type LookupResult,
   type Settings,
@@ -14,6 +16,12 @@ export const PopupSizeSchema = z.object({
   height: z.number().int().min(160).max(1600),
 });
 export type PopupSize = z.infer<typeof PopupSizeSchema>;
+
+/** Backup files larger than this are rejected before parsing. */
+export const MAX_IMPORT_CHARS = 20_000_000;
+
+/** Result of checking the stored Gemini key with a tiny test lookup. */
+export type GeminiStatus = "ok" | LookupErrorKind;
 
 /** Messages from content scripts / extension pages to the background. Validated in the router. */
 export const RequestSchema = z.discriminatedUnion("type", [
@@ -29,6 +37,33 @@ export const RequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("open-options") }),
   z.object({ type: z.literal("get-popup-size") }),
   z.object({ type: z.literal("set-popup-size"), size: PopupSizeSchema }),
+  // Extension pages only (options / toolbar popup) — see PRIVILEGED_TYPES.
+  z.object({ type: z.literal("save-settings"), settings: SettingsSchema }),
+  z.object({ type: z.literal("set-gemini-key"), key: z.string().max(200) }),
+  z.object({ type: z.literal("get-gemini-status") }),
+  z.object({ type: z.literal("test-gemini") }),
+  z.object({ type: z.literal("list-sets") }),
+  z.object({ type: z.literal("create-set"), name: z.string().trim().min(1).max(60) }),
+  z.object({ type: z.literal("rename-set"), id: z.string().min(1), name: z.string().trim().min(1).max(60) }),
+  z.object({ type: z.literal("delete-set"), id: z.string().min(1) }),
+  z.object({ type: z.literal("export") }),
+  z.object({ type: z.literal("import"), json: z.string().max(MAX_IMPORT_CHARS) }),
+  z.object({ type: z.literal("stats") }),
+]);
+
+/** Requests that change settings, secrets or the whole collection: never accepted from a content script. */
+export const PRIVILEGED_TYPES: ReadonlySet<Request["type"]> = new Set([
+  "save-settings",
+  "set-gemini-key",
+  "get-gemini-status",
+  "test-gemini",
+  "list-sets",
+  "create-set",
+  "rename-set",
+  "delete-set",
+  "export",
+  "import",
+  "stats",
 ]);
 export type Request = z.infer<typeof RequestSchema>;
 
@@ -41,10 +76,21 @@ interface ResponseMap {
   "open-options": { ok: true };
   "get-popup-size": PopupSize | null;
   "set-popup-size": { ok: true };
+  "save-settings": Settings;
+  "set-gemini-key": { status: GeminiStatus };
+  "get-gemini-status": { hasKey: boolean };
+  "test-gemini": { status: GeminiStatus };
+  "list-sets": CardSet[];
+  "create-set": CardSet;
+  "rename-set": CardSet;
+  "delete-set": { ok: true };
+  export: { json: string; fileName: string };
+  import: { cards: number; sets: number };
+  stats: { total: number; pending: number };
 }
 
 export interface ErrorResponse {
-  error: LookupErrorKind | "invalid-request" | "internal";
+  error: LookupErrorKind | "invalid-request" | "invalid-file" | "internal";
 }
 
 export type ResponseOf<R extends Request> = ResponseMap[R["type"]] | ErrorResponse;

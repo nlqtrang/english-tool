@@ -33,8 +33,8 @@ function CaptureRoot({ store }: { store: CaptureStore }) {
         <button
           type="button"
           class="et-trigger"
-          aria-label="Tra từ (Alt+Shift+D)"
-          title="Tra từ (Alt+Shift+D)"
+          aria-label="Tra từ (Alt+Shift+L)"
+          title="Tra từ (Alt+Shift+L)"
           style={iconStyle(ui.info)}
           onClick={() => void openPopup(store, ui.info)}
         >
