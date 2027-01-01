@@ -1,5 +1,5 @@
 import type { CardRepository } from "../cards/repository";
-import type { Card, CardSet } from "../types";
+import type { Card, CardSet, Settings } from "../types";
 import { canonicalJson } from "./canonical";
 import { mergeSnapshots } from "./merge";
 import type { Stamped, SyncMeta, SyncSnapshot } from "./types";
@@ -33,13 +33,24 @@ export async function readLocal(side: LocalSide, meta: SyncMeta, now: number): P
   };
 }
 
+/** The settings and Gemini key exactly as `readLocal` read them (the stamped `value`s). */
+export interface ReadValues {
+  settings: Settings;
+  geminiKey: string | null;
+}
+
 /**
  * Write a merged snapshot locally. It is merged again with what is stored right now
  * (mergeSnapshots, so identity dedupe and folding of work from dedupe losers apply to the
  * local copies too), and anything saved while the sync was running is kept. Returns the
  * number of cards written.
+ *
+ * Settings and the key are compare-and-set against `read`: if the stored value changed
+ * since `readLocal`, the user saved during the sync, so their value is kept and not
+ * overwritten. It then differs from the value recorded in `lastSynced`, so the next
+ * `readLocal` stamps it `now` and it wins the next merge.
  */
-export async function applyLocal(side: LocalSide, merged: SyncSnapshot): Promise<number> {
+export async function applyLocal(side: LocalSide, merged: SyncSnapshot, read: ReadValues): Promise<number> {
   const currentCards = await side.repo.all();
   const currentSets = await side.repo.allSets();
   const current: SyncSnapshot = {
@@ -57,9 +68,12 @@ export async function applyLocal(side: LocalSide, merged: SyncSnapshot): Promise
   const setWrites: CardSet[] = Object.values(final.sets).filter((s) => storedSets.get(s.id) !== canonicalJson(s));
   if (setWrites.length > 0) await side.repo.putSets(setWrites);
 
-  if (canonicalJson(await side.repo.getSettings()) !== canonicalJson(merged.settings.value)) {
+  // Re-read right before each write to keep the compare-and-set window as small as possible.
+  const storedSettings = canonicalJson(await side.repo.getSettings());
+  if (storedSettings === canonicalJson(read.settings) && storedSettings !== canonicalJson(merged.settings.value)) {
     await side.repo.putSettings(merged.settings.value);
   }
-  if ((await side.getGeminiKey()) !== merged.geminiKey.value) await side.setGeminiKey(merged.geminiKey.value);
+  const storedKey = await side.getGeminiKey();
+  if (storedKey === read.geminiKey && storedKey !== merged.geminiKey.value) await side.setGeminiKey(merged.geminiKey.value);
   return cardWrites.length;
 }

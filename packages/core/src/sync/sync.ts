@@ -120,9 +120,14 @@ async function run(deps: SyncDeps, state: MetaState): Promise<{ cardsChanged: nu
     const local = await readLocal(deps.local, state.meta, deps.now());
     const mergedRaw = mergeSnapshots(local, remote?.snapshot ?? EMPTY_SNAPSHOT);
     const merged = remote ? mergedRaw : claimUnstamped(mergedRaw, deps.now());
-    cardsChanged += await (deps.lock ? deps.lock(() => applyLocal(deps.local, merged)) : applyLocal(deps.local, merged));
-    // Local now holds the merged settings/key, so their stamps are the new baseline even if
-    // the push below fails.
+    const read = { settings: local.settings.value, geminiKey: local.geminiKey.value };
+    const apply = () => applyLocal(deps.local, merged, read);
+    cardsChanged += await (deps.lock ? deps.lock(apply) : apply());
+    // The merged settings/key stamps are the new baseline even if the push below fails.
+    // When applyLocal kept a value the user saved during this sync instead of the merged
+    // one, recording the merged value is still right: the kept value differs from it, so the
+    // next readLocal stamps it `now` and it wins. (Keeping the old baseline instead would
+    // lose it on a never-synced device, where no baseline means stamp 0, and remote wins.)
     await saveMeta(deps.kv, state, {
       fileId: remote?.id ?? null,
       lastSynced: { settings: merged.settings, geminiKey: merged.geminiKey },

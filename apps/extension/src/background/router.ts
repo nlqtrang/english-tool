@@ -129,7 +129,8 @@ async function handle(req: Request, sender: Sender, deps: RouterDeps): Promise<u
         return settings;
       });
     case "set-gemini-key": {
-      await setGeminiKey(req.key);
+      // Under the lock like the other synced writes, so it never lands inside a sync's apply.
+      await lock(() => setGeminiKey(req.key));
       const status = await testGemini(deps);
       if (status === "ok") deps.onPendingSaved(); // fill cards saved while there was no key
       return { status };
