@@ -29,3 +29,4 @@ export * from "./sync/local";
 export * from "./sync/drive";
 export * from "./sync/sync";
 export * from "./lookup/extras";
+export * from "./cards/backfill";

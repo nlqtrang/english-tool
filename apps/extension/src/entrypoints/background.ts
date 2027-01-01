@@ -1,5 +1,5 @@
 import { createRepository, type LookupDeps } from "@english-tool/core";
-import { ENRICH_ALARM, ENRICH_PERIOD_MINUTES, enrichAllPending } from "../background/enrich";
+import { ENRICH_ALARM, ENRICH_PERIOD_MINUTES, enrichAndBackfill } from "../background/enrich";
 import { createLock } from "../background/lock";
 import { forgetOriginalPdfAllow, installPdfRedirect } from "../background/pdf";
 import { registerRouter } from "../background/router";
@@ -18,12 +18,13 @@ export default defineBackground(() => {
   // Bound: calling an unbound `fetch` as a method throws "Illegal invocation".
   const fetchFn = fetch.bind(globalThis);
   const lookupDeps: LookupDeps = { fetchFn, getApiKey: getGeminiKey, cache: kv };
-  // Enrichment and sync trigger each other: enriched cards are pushed, pending cards that
-  // arrive through a sync (or a key that does) are enriched.
+  // Enrichment and sync trigger each other: enriched (and backfilled) cards are pushed,
+  // pending cards that arrive through a sync (or a key that does) are enriched. Old cards
+  // without extras are backfilled right after the pending ones, on the same triggers.
   const enrich = () =>
-    void enrichAllPending(repo, { fetchFn, getApiKey: getGeminiKey, lock })
+    void enrichAndBackfill(repo, { fetchFn, getApiKey: getGeminiKey, lock })
       .then((done) => (done > 0 ? sync.scheduleSync() : undefined))
-      .catch(() => console.error("[english-tool] enrichment or sync schedule failed"));
+      .catch(() => console.error("[english-tool] sync schedule failed"));
   const sync = createSyncService({ repo, kv, lock, onSynced: enrich });
 
   registerRouter({ repo, kv, lock, lookupDeps, onPendingSaved: enrich, sync });
