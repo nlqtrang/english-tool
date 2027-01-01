@@ -1,26 +1,66 @@
-.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.toolbar .grow { flex: 1 1 200px; }
-.toolbar select { flex: 1 1 140px; width: auto; }
+/* ---------- Cards list (.cl) ---------- */
 
-.card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.card-row {
-  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
-  min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
-  background: var(--surface); color: inherit; text-decoration: none;
+.cl-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.cl-search { position: relative; flex: 2 1 240px; min-width: 0; }
+.cl-search > .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.cl-search > input { padding-left: 42px; padding-right: 44px; }
+.cl-search > kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.cl-toolbar > select { flex: 1 1 150px; width: auto; min-width: 0; text-overflow: ellipsis; }
+
+.cl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.cl-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center;
+  min-height: var(--tap); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--shadow-sm); color: var(--text); text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
-.card-row[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-.card-row .hw { font-weight: 600; overflow-wrap: anywhere; }
-.card-row .mean { grid-column: 1 / -1; color: var(--muted); font-size: 0.92rem; overflow-wrap: anywhere; }
-.card-row .meta { display: flex; gap: 8px; align-items: center; font-size: 0.8rem; color: var(--muted); }
-.badge-pending { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); border-color: var(--accent); }
+.cl-row:hover { background: var(--surface-2); }
+.cl-row[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-sm); }
+.cl-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.cl-hw { font-weight: 650; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.cl-meta { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.cl-chev { color: var(--muted); }
+.cl-mean { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.cl-hints { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; }
+
+/* ---------- Card edit (.ce) ---------- */
+
+.ce { display: grid; gap: var(--space-4); min-width: 0; }
+.ce > * { min-width: 0; }
+.ce-back {
+  display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start;
+  min-height: var(--tap); margin-left: calc(var(--space-2) * -1); padding-right: var(--space-2);
+  color: var(--muted); font-weight: 600; text-decoration: none;
+}
+.ce-back:hover { color: var(--text); }
+.ce .page-head { margin-bottom: 0; align-items: flex-start; }
+.ce-title { overflow-wrap: anywhere; min-width: 0; }
+.ce-hints { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; }
+.ce-form { display: grid; gap: var(--space-4); }
+.ce-form textarea { min-height: 88px; }
+.ce-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-3); }
+.ce-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ce-section { display: grid; gap: var(--space-2); align-content: start; margin: 0; }
+.ce-section h2 { margin: 0; }
+.ce-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ce-section p { margin: 0; }
+.ce-extras { display: grid; gap: var(--space-1); min-width: 0; }
+.ce-extras .f-section:first-child { margin-top: 0; }
+.ce-extras .f-section { margin-top: var(--space-3); }
+.ce-check { display: flex; align-items: flex-start; gap: var(--space-3); min-height: var(--tap); padding: 10px 0; }
+.ce-check input { flex: none; margin-top: 2px; }
+.ce-check > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ce-check-hint { color: var(--muted); font-size: var(--text-sm); }
+.ce-ctx { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--space-2); }
+.ce-ctx li { overflow-wrap: anywhere; }
+.ce-danger { display: flex; justify-content: flex-end; }
+.ce-form kbd, .ce-danger kbd { margin-left: var(--space-1); }
+.ce-danger .icon { margin-right: calc(var(--space-1) * -1); }
 
 .form-grid { display: grid; gap: 12px; }
 .form-grid label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
 .form-grid textarea { min-height: 80px; resize: vertical; }
-.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
-.check-row input { width: 22px; height: 22px; flex: none; }
-.ctx-list { margin: 0; padding-left: 1.1rem; }
-.ctx-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
 /* Plain .notice on the Add / CardEdit pages; the styles.css variants (.notice-warn, …) are left alone. */
 .notice:not(.notice-info, .notice-warn, .notice-error, .notice-ok) { padding: 12px; border-radius: 8px; border: 1px dashed var(--border); color: var(--muted); }
 
