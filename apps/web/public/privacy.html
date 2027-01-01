@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>English Tool - Privacy</title>
+    <link rel="stylesheet" href="privacy.css" />
+  </head>
+  <body>
+    <main>
+      <h1>English Tool - Privacy</h1>
+      <p class="muted">A personal, non-commercial project. English Tool is a Chrome extension and a review web app for saving and studying English vocabulary.</p>
+
+      <h2>In short</h2>
+      <ul>
+        <li>Your cards, settings and Gemini key stay in your browser and in your own Google Drive. The owner has no server that holds your data.</li>
+        <li>There are no analytics, no ads and no tracking.</li>
+        <li>Text you look up is sent to Google (Gemini, or Google Translate) and to dictionaryapi.dev.</li>
+      </ul>
+
+      <h2>Where your data lives</h2>
+      <ul>
+        <li><strong>In your browser:</strong> your saved cards, sets, review history, settings and (if you add one) your Gemini API key are stored in the extension's and the web app's local browser storage.</li>
+        <li><strong>In your Google Drive:</strong> when you sign in with Google, the same data is synced to a hidden app-data folder (<code>appDataFolder</code>) in your own Drive. The app asks for one permission only, <code>drive.appdata</code>. With it the app can read and write its own hidden folder and cannot see any other file in your Drive. This sync file also contains your Gemini API key, so your devices share it.</li>
+        <li>The data is not encrypted by English Tool beyond what your browser, Google and the connections (HTTPS) provide.</li>
+      </ul>
+
+      <h2>Lookups: what is sent where</h2>
+      <ul>
+        <li><strong>With a Gemini key:</strong> the selected word or phrase and the sentence around it are sent to Google Gemini, using your own API key.</li>
+        <li><strong>Without a key, or if Gemini fails:</strong> the selected text is sent to Google Translate and to the free dictionary at dictionaryapi.dev.</li>
+        <li><strong>Gemini free tier:</strong> Google may use content submitted through the free tier to improve its models. Do not look up text you consider private. Google's terms for the Gemini API apply to that traffic.</li>
+        <li>Pronunciation audio, when a dictionary provides it, is loaded from the address the dictionary gives. Otherwise your browser's built-in speech is used.</li>
+      </ul>
+
+      <h2>Sign-in and the auth Worker</h2>
+      <p>Signing in with Google uses a small Cloudflare Worker that only exchanges and refreshes Google sign-in tokens (it holds the app's client secret so the extension does not have to). It does not store your tokens, your data or request logs; persistent Worker logs are turned off. Like any host, Cloudflare handles the requests while they are in transit. Your tokens are kept in your browser.</p>
+
+      <h2>Update check</h2>
+      <p>About once a day the extension asks GitHub (<code>api.github.com</code>) for the latest release to show a "new version" notice. This request carries no account or card data. GitHub sees the request as it would for any visitor (for example your IP address).</p>
+
+      <h2>Deleting your data</h2>
+      <ol>
+        <li><strong>Google Drive copy:</strong> in Google Drive on the web, open Settings, then Manage apps, find English Tool and choose Delete hidden app data. Menu names can change, so if you do not see them, search Google's help for "delete hidden app data".</li>
+        <li><strong>Revoke access:</strong> in your Google Account, open Security and find the section listing third-party apps and services you have signed in to, choose English Tool and remove access.</li>
+        <li><strong>Local copy:</strong> remove the extension (this deletes its local data, including cards not yet synced) and clear site data for the web app in your browser settings. Signing out in the app also ends the connection on that device.</li>
+      </ol>
+      <p>Deleting the Drive copy while the app is still signed in on a device may let that device upload its data again, so also do steps 2 and 3.</p>
+
+      <h2>Contact</h2>
+      <p>Questions: open an issue at <a href="https://github.com/nlqtrang/english-tool/issues">github.com/nlqtrang/english-tool</a>.</p>
+      <p class="muted">Last updated: 2027-01-02.</p>
+    </main>
+  </body>
+</html>
