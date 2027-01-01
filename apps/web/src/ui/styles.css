@@ -130,7 +130,8 @@ input[type="url"], input[type="number"], textarea, select {
 .textarea, textarea { min-height: 96px; resize: vertical; line-height: var(--leading); }
 ::placeholder { color: var(--muted); opacity: 1; }
 :is(input, textarea, select):disabled { opacity: 0.6; cursor: not-allowed; }
-[aria-invalid="true"] { border-color: var(--danger); }
+/* Raised above the bare input[type=…] selectors so every control gets it. */
+:is(input, select, textarea, .input, .select, .textarea)[aria-invalid="true"] { border-color: var(--danger); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; }
 
 /* Label + control + hint/error. */
