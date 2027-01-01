@@ -1,9 +1,20 @@
-import { AUTH_WORKER_URL, SYNC_META_KEY, createAuthClient, readSyncMeta } from "@english-tool/core";
+import { AUTH_WORKER_URL, DEFAULT_SETTINGS, SYNC_META_KEY, createAuthClient, readSyncMeta, type Lang } from "@english-tool/core";
+import { translate } from "@english-tool/ui";
 import { afterFirstPaint, completeSignInFromUrl } from "./auth/signin";
 import type { App } from "./state/app";
 import { createSyncRunner, setActiveSyncRunner } from "./sync/runner";
 import { SYNC_LOCK, withLock } from "./sync/tabs";
+import { shellStrings } from "./ui/strings";
 import { showToast } from "./ui/Toast";
+
+/** The UI language outside components: the stored setting, as the root renders it. */
+async function currentLang(app: App): Promise<Lang> {
+  try {
+    return (await app.repo.getSettings()).language;
+  } catch {
+    return DEFAULT_SETTINGS.language;
+  }
+}
 
 /** Called once from main.tsx after the first render. */
 export function startBackground(app: App): void {
@@ -29,8 +40,10 @@ export function startBackground(app: App): void {
           if (meta.fileId !== null) await app.kv.set(SYNC_META_KEY, { ...meta, fileId: null });
         });
       } else if (signIn === "error") {
+        const lang = await currentLang(app);
         await afterFirstPaint(); // the toast host subscribes in an effect
-        showToast("Đăng nhập không thành công");
+        // Shell catalog: the toast can show on whichever page the sign-in started from.
+        showToast(translate(shellStrings, lang, "auth.signInFailed"), "error");
       }
     } catch {
       // Storage failure; start() below still reports the real sign-in state.
