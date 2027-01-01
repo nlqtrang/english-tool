@@ -1,6 +1,25 @@
 import { useState } from "preact/hooks";
-import { exportBackup, geminiLookup, importBackup, isLookupError, type DisplayMode } from "@english-tool/core";
+import {
+  exportBackup,
+  geminiLookup,
+  importBackup,
+  isLookupError,
+  type DisplayMode,
+  type Lang,
+  type ThemeSetting,
+} from "@english-tool/core";
+import {
+  IconMonitor,
+  IconMoon,
+  IconSun,
+  sharedStrings,
+  translate,
+  useLang,
+  useT,
+  type IconComponent,
+} from "@english-tool/ui";
 import { GEMINI_KEY, useApp, useData } from "../state/app";
+import { shellStrings } from "../ui/strings";
 import { showToast } from "../ui/Toast";
 import { Account } from "./settings/Account";
 
@@ -21,6 +40,76 @@ const SHORTCUTS: [string, string][] = [
 interface KeyStatus {
   ok: boolean;
   text: string;
+}
+
+const LANGUAGES: Lang[] = ["vi", "en"];
+const THEMES: { theme: ThemeSetting; Icon: IconComponent }[] = [
+  { theme: "light", Icon: IconSun },
+  { theme: "dark", Icon: IconMoon },
+  { theme: "system", Icon: IconMonitor },
+];
+
+/** Language and theme apply to the whole app at once (the root re-reads settings on change). */
+function AppearanceSection() {
+  const app = useApp();
+  const { settings } = useData();
+  const t = useT(shellStrings);
+  const ts = useT(sharedStrings);
+  const uiLang = useLang();
+  const save = async (patch: { language: Lang } | { theme: ThemeSetting }) => {
+    try {
+      await app.repo.putSettings({ ...(await app.repo.getSettings()), ...patch });
+      app.changed();
+      // After a language change, confirm in the new language.
+      const lang = "language" in patch ? patch.language : uiLang;
+      showToast(translate(shellStrings, lang, "saved"), "ok");
+    } catch {
+      showToast(ts("error.saveFailed"), "error");
+    }
+  };
+  return (
+    <section class="card-section">
+      <h2>{t("appearance.title")}</h2>
+      <div class="stack">
+        <div class="field">
+          <span class="field-label" id="set-language">
+            {t("appearance.language")}
+          </span>
+          <div class="seg" role="group" aria-labelledby="set-language">
+            {LANGUAGES.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                lang={lang}
+                aria-pressed={settings.language === lang}
+                onClick={() => void save({ language: lang })}
+              >
+                {t(`language.${lang}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label" id="set-theme">
+            {t("appearance.theme")}
+          </span>
+          <div class="seg" role="group" aria-labelledby="set-theme">
+            {THEMES.map(({ theme, Icon }) => (
+              <button
+                key={theme}
+                type="button"
+                aria-pressed={settings.theme === theme}
+                onClick={() => void save({ theme })}
+              >
+                <Icon size={18} />
+                {t(`theme.${theme}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function DisplaySection() {
@@ -225,6 +314,7 @@ export function Settings() {
   return (
     <>
       <h1>Cài đặt</h1>
+      <AppearanceSection />
       <DisplaySection />
       <GeminiSection />
       <section class="card-section">
