@@ -1,0 +1,6 @@
+﻿# Copy to .dev.vars (gitignored) for `wrangler dev`. Never commit real values.
+GOOGLE_CLIENT_SECRET=replace-with-your-google-client-secret
+
+# Local overrides: production config (wrangler.jsonc) has no localhost.
+ALLOWED_ORIGINS=chrome-extension://onpegbhkijholciembdfpkpokmmbhanf,http://localhost:5173,https://nlqtrang.github.io
+ALLOWED_REDIRECT_URIS=https://onpegbhkijholciembdfpkpokmmbhanf.chromiumapp.org/,http://localhost:5173/english-tool/,https://nlqtrang.github.io/english-tool/
